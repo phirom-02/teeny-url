@@ -56,8 +56,14 @@ jobs:
       - name: Backup PRD Database
         run: |
           mkdir -p ~/backups
-          docker exec teeny-prd-postgres pg_dump -U teeny_prd_user teeny_url_prd \
-            > ~/backups/prd-$(date +%Y%m%d-%H%M%S).sql
+          if docker compose -p teeny-prd --env-file /etc/teeny-url/prd.env ps --status running -q postgres |
+          grep -q .; then
+            docker compose -p teeny-prd --env-file /etc/teeny-url/prd.env exec -T postgres \
+              sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+              > ~/backups/prd-$(date +%Y%m%d-%H%M%S).sql
+          else
+            echo "Postgres not running yet — skipping pre-deploy backup."
+          fi
 
       - name: Deploy PRD Stack
         run: |

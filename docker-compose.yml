@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: teeny-url-postgres
+    container_name: teeny-url-postgres-${ENVIRONMENT:-dev}
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-teeny}
@@ -20,7 +20,7 @@ services:
 
   rustfs:
     image: rustfs/rustfs:latest
-    container_name: teeny-url-rustfs
+    container_name: teeny-url-rustfs-${ENVIRONMENT:-dev}
     restart: unless-stopped
     environment:
       RUSTFS_ADDRESS: "0.0.0.0:9000"
@@ -30,8 +30,8 @@ services:
       RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-teeny}
       RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-teeny}
     ports:
-      - "127.0.0.1:9000:9000"   # S3 API (used by Nginx & uploads)
-      - "127.0.0.1:9001:9001"   # Web Console (access via SSH tunnel)
+      - "127.0.0.1:${RUSTFS_API_PORT:-9000}:9000"   # S3 API (used by Nginx & uploads)
+      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-9001}:9001"   # Web Console (access via SSH tunnel)
     volumes:
       - teeny_url_rustfs:/data
 
@@ -40,7 +40,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: production
-    container_name: teeny-url-migrate
+    container_name: teeny-url-migrate-${ENVIRONMENT:-dev}
     restart: "no"
     depends_on:
       postgres:
@@ -54,7 +54,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: production
-    container_name: teeny-url-app
+    container_name: teeny-url-app-${ENVIRONMENT:-dev}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -63,7 +63,7 @@ services:
         condition: service_completed_successfully
     environment:
       PORT: 3000
-      SERVE_UI: "false"         # <--- API + redirects only; RustFS serves React!
+      SERVE_UI: ${SERVE_UI:-true}         # <--- API + redirects only; RustFS serves React!
       BASE_URL: ${BASE_URL:-http://localhost:8080}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       TRUST_PROXY: ${TRUST_PROXY:-}
