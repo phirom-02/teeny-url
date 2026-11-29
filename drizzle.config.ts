@@ -1,9 +1,11 @@
 import { defineConfig } from 'drizzle-kit';
 
-try {
-  process.loadEnvFile();
-} catch {
-  // No .env file — rely on the environment.
+for (const envFile of ['.env', 'env/local.env']) {
+  try {
+    process.loadEnvFile(envFile);
+  } catch {
+    // Env file missing — continue with next fallback or existing environment.
+  }
 }
 
 export default defineConfig({
