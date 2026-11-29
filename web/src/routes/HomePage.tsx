@@ -281,7 +281,8 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <a
                   href={created.shortUrl}
-                  rel="external"
+                  target="_blank"
+                  rel="external noopener noreferrer"
                   className="font-mono text-xl font-semibold text-primary hover:underline break-all"
                 >
                   {withoutScheme(created.shortUrl)}

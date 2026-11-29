@@ -12,7 +12,8 @@ export function RecentLinkItem({ link }: RecentLinkItemProps) {
       <div className="grid min-w-0 flex-1 gap-0.5">
         <a
           href={link.shortUrl}
-          rel="external"
+          target="_blank"
+          rel="external noopener noreferrer"
           className="font-mono font-semibold text-primary hover:underline break-all"
         >
           {withoutScheme(link.shortUrl)}
