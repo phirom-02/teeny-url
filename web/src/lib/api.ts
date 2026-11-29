@@ -4,6 +4,7 @@ import type {
   Link,
   LinkList,
   Me,
+  UpdateLinkBody,
   ValidationIssue,
 } from './types.ts';
 
@@ -32,7 +33,7 @@ export class ApiStatusError extends Error {
 const TIMEOUT_MS = 10_000;
 
 interface RequestInitOptions {
-  method?: 'GET' | 'POST' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   body?: unknown;
 }
 
@@ -147,4 +148,12 @@ export const listLinks = (limit = 5, offset = 0): Promise<ApiResult<LinkList>> =
 
 export const createLink = (body: CreateLinkBody): Promise<ApiResult<Link>> => {
   return apiRequest<Link>('/api/links', { method: 'POST', body });
+};
+
+export const updateLink = (code: string, body: UpdateLinkBody): Promise<ApiResult<Link>> => {
+  return apiRequest<Link>(`/api/links/${encodeURIComponent(code)}`, { method: 'PATCH', body });
+};
+
+export const deleteLink = (code: string): Promise<ApiResult<undefined>> => {
+  return apiRequest<undefined>(`/api/links/${encodeURIComponent(code)}`, { method: 'DELETE' });
 };

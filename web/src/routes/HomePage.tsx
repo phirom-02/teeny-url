@@ -4,13 +4,14 @@ import { Check } from 'lucide-react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { CopyButton } from '@/components/CopyButton';
-import { RecentLinkItem } from '@/components/RecentLinkItem';
+import { type LinkActionState, RecentLinkItem } from '@/components/RecentLinkItem';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { createLink, listLinks } from '@/lib/api';
+import { createLink, deleteLink, listLinks, updateLink } from '@/lib/api';
 import { formatNumber, withoutScheme } from '@/lib/format';
 import { shortenFormSchema } from '@/lib/schemas';
 import type { CreateLinkBody, Link, Me, ValidationIssue } from '@/lib/types';
@@ -71,6 +72,8 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
   const [recent, setRecent] = useState<RecentState>(initialRecent);
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [serverMessage, setServerMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyCodes, setBusyCodes] = useState<Record<string, LinkActionState>>({});
 
   const shortHost = window.location.host;
 
@@ -82,6 +85,16 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
     setRecent(initialRecent);
   }, [initialRecent]);
 
+  function setCodeBusy(code: string, state: LinkActionState) {
+    setBusyCodes((prev) => {
+      if (state === undefined) {
+        const { [code]: _removed, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [code]: state };
+    });
+  }
+
   async function refreshRecent() {
     const res = await listLinks(RECENT_LIMIT);
     if (res.ok) {
@@ -91,6 +104,55 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
       await navigate({ to: '/login', replace: true });
     } else {
       setRecent((prev) => ({ ...prev, error: res.error.message }));
+    }
+  }
+
+  async function handleToggleActive(link: Link) {
+    setActionError(null);
+    setCodeBusy(link.code, 'toggling');
+    try {
+      const res = await updateLink(link.code, { isActive: !link.isActive });
+      if (res.ok) {
+        setRecent((prev) => ({
+          ...prev,
+          links: prev.links.map((item) => (item.code === link.code ? res.data : item)),
+        }));
+        setCreated((prev) => (prev && prev.code === link.code ? res.data : prev));
+        return;
+      }
+
+      if (res.status === 401) {
+        onSignedOut(null);
+        await navigate({ to: '/login', replace: true });
+        return;
+      }
+
+      setActionError(res.error.message);
+    } finally {
+      setCodeBusy(link.code, undefined);
+    }
+  }
+
+  async function handleDeleteLink(code: string) {
+    setActionError(null);
+    setCodeBusy(code, 'deleting');
+    try {
+      const res = await deleteLink(code);
+      if (res.ok) {
+        setCreated((prev) => (prev && prev.code === code ? null : prev));
+        await refreshRecent();
+        return;
+      }
+
+      if (res.status === 401) {
+        onSignedOut(null);
+        await navigate({ to: '/login', replace: true });
+        return;
+      }
+
+      setActionError(res.error.message);
+    } finally {
+      setCodeBusy(code, undefined);
     }
   }
 
@@ -178,7 +240,13 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
   const aliasErrorText = serverErrors.alias ?? aliasValidationError;
 
   const recentLinkItems = recent.links.map((link) => (
-    <RecentLinkItem key={link.code} link={link} />
+    <RecentLinkItem
+      key={link.code}
+      link={link}
+      actionState={busyCodes[link.code]}
+      onToggleActive={handleToggleActive}
+      onDelete={handleDeleteLink}
+    />
   ));
 
   return (
@@ -272,21 +340,44 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
 
       <div aria-live="polite">
         {created && (
-          <Card className="border-success/50">
+          <Card className={created.isActive ? 'border-success/50' : undefined}>
             <CardContent className="grid gap-3 pt-6">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-success">
-                <Check className="size-4" aria-hidden="true" />
-                Your short link is ready
+              <h2
+                className={
+                  created.isActive
+                    ? 'flex items-center gap-2 text-sm font-semibold text-success'
+                    : 'flex items-center gap-2 text-sm font-semibold text-muted-foreground'
+                }
+              >
+                {created.isActive ? (
+                  <>
+                    <Check className="size-4" aria-hidden="true" />
+                    Your short link is ready
+                  </>
+                ) : (
+                  <>
+                    Short link is inactive
+                    <Badge variant="outline" className="text-muted-foreground">
+                      Inactive
+                    </Badge>
+                  </>
+                )}
               </h2>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <a
-                  href={created.shortUrl}
-                  target="_blank"
-                  rel="external noopener noreferrer"
-                  className="font-mono text-xl font-semibold text-primary hover:underline break-all"
-                >
-                  {withoutScheme(created.shortUrl)}
-                </a>
+                {created.isActive ? (
+                  <a
+                    href={created.shortUrl}
+                    target="_blank"
+                    rel="external noopener noreferrer"
+                    className="font-mono text-xl font-semibold text-primary hover:underline break-all"
+                  >
+                    {withoutScheme(created.shortUrl)}
+                  </a>
+                ) : (
+                  <span className="font-mono text-xl font-semibold text-muted-foreground line-through break-all">
+                    {withoutScheme(created.shortUrl)}
+                  </span>
+                )}
                 <CopyButton text={created.shortUrl} />
               </div>
               <p className="flex items-center gap-2 text-sm text-muted-foreground min-w-0">
@@ -312,6 +403,12 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
             </p>
           )}
         </div>
+
+        {actionError && (
+          <Alert variant="destructive">
+            <AlertDescription>{actionError}</AlertDescription>
+          </Alert>
+        )}
 
         {recent.error ? (
           <Alert variant="destructive">
