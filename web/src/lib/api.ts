@@ -146,6 +146,10 @@ export const listLinks = (limit = 5, offset = 0): Promise<ApiResult<LinkList>> =
   return apiRequest<LinkList>(`/api/links?limit=${limit}&offset=${offset}`);
 };
 
+export const getLink = (code: string): Promise<ApiResult<Link>> => {
+  return apiRequest<Link>(`/api/links/${encodeURIComponent(code)}`);
+};
+
 export const createLink = (body: CreateLinkBody): Promise<ApiResult<Link>> => {
   return apiRequest<Link>('/api/links', { method: 'POST', body });
 };

@@ -1,7 +1,7 @@
 import { useField, useForm, useStore } from '@tanstack/react-form';
 import { useNavigate } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
-import type { ChangeEvent, FormEvent } from 'react';
+import type { ChangeEvent, FormEvent, MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { CopyButton } from '@/components/CopyButton';
 import { type LinkActionState, RecentLinkItem } from '@/components/RecentLinkItem';
@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { createLink, deleteLink, listLinks, updateLink } from '@/lib/api';
+import { createLink, deleteLink, getLink, listLinks, updateLink } from '@/lib/api';
 import { formatNumber, withoutScheme } from '@/lib/format';
 import { shortenFormSchema } from '@/lib/schemas';
 import type { CreateLinkBody, Link, Me, ValidationIssue } from '@/lib/types';
 
 const RECENT_LIMIT = 5;
+const CLICK_SYNC_DELAY_MS = 1_000;
 
 function firstError(errors: unknown[]): string | null {
   for (const err of errors) {
@@ -67,6 +68,9 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
   const navigate = useNavigate();
   const urlInputRef = useRef<HTMLInputElement>(null);
   const aliasInputRef = useRef<HTMLInputElement>(null);
+  const isMountedRef = useRef(true);
+  const syncTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const clickSeqRef = useRef<Map<string, number>>(new Map());
 
   const [created, setCreated] = useState<Link | null>(null);
   const [recent, setRecent] = useState<RecentState>(initialRecent);
@@ -85,6 +89,26 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
     setRecent(initialRecent);
   }, [initialRecent]);
 
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      for (const timer of syncTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      syncTimersRef.current.clear();
+    };
+  }, []);
+
+  function cancelPendingClickSync(code: string) {
+    const existing = syncTimersRef.current.get(code);
+    if (existing !== undefined) {
+      clearTimeout(existing);
+      syncTimersRef.current.delete(code);
+    }
+    clickSeqRef.current.set(code, (clickSeqRef.current.get(code) ?? 0) + 1);
+  }
+
   function setCodeBusy(code: string, state: LinkActionState) {
     setBusyCodes((prev) => {
       if (state === undefined) {
@@ -97,6 +121,7 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
 
   async function refreshRecent() {
     const res = await listLinks(RECENT_LIMIT);
+    if (!isMountedRef.current) return;
     if (res.ok) {
       setRecent({ links: res.data.data, total: res.data.pagination.total, error: null });
     } else if (res.status === 401) {
@@ -107,8 +132,73 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
     }
   }
 
+  async function syncClickedLink(code: string, seq: number) {
+    syncTimersRef.current.delete(code);
+    const res = await getLink(code);
+    if (!isMountedRef.current || clickSeqRef.current.get(code) !== seq) return;
+
+    if (res.ok) {
+      setRecent((prev) => ({
+        ...prev,
+        links: prev.links.map((item) => (item.code === code ? res.data : item)),
+      }));
+      setCreated((prev) => (prev && prev.code === code ? res.data : prev));
+      return;
+    }
+
+    if (res.status === 401) {
+      onSignedOut(null);
+      await navigate({ to: '/login', replace: true });
+      return;
+    }
+
+    if (res.status === 404) {
+      setCreated((prev) => (prev && prev.code === code ? null : prev));
+      await refreshRecent();
+    }
+  }
+
+  function handleLinkClick(code: string) {
+    const clickedAt = new Date().toISOString();
+    setRecent((prev) => ({
+      ...prev,
+      links: prev.links.map((item) =>
+        item.code === code
+          ? { ...item, clickCount: item.clickCount + 1, lastClickedAt: clickedAt }
+          : item,
+      ),
+    }));
+    setCreated((prev) =>
+      prev && prev.code === code
+        ? { ...prev, clickCount: prev.clickCount + 1, lastClickedAt: clickedAt }
+        : prev,
+    );
+
+    const existing = syncTimersRef.current.get(code);
+    if (existing !== undefined) clearTimeout(existing);
+
+    const seq = (clickSeqRef.current.get(code) ?? 0) + 1;
+    clickSeqRef.current.set(code, seq);
+
+    const timer = setTimeout(() => {
+      void syncClickedLink(code, seq);
+    }, CLICK_SYNC_DELAY_MS);
+    syncTimersRef.current.set(code, timer);
+  }
+
+  function handleCreatedLinkClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || !created) return;
+    handleLinkClick(created.code);
+  }
+
+  function handleCreatedLinkAuxClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 1 || !created) return;
+    handleLinkClick(created.code);
+  }
+
   async function handleToggleActive(link: Link) {
     setActionError(null);
+    cancelPendingClickSync(link.code);
     setCodeBusy(link.code, 'toggling');
     try {
       const res = await updateLink(link.code, { isActive: !link.isActive });
@@ -135,6 +225,7 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
 
   async function handleDeleteLink(code: string) {
     setActionError(null);
+    cancelPendingClickSync(code);
     setCodeBusy(code, 'deleting');
     try {
       const res = await deleteLink(code);
@@ -244,6 +335,7 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
       key={link.code}
       link={link}
       actionState={busyCodes[link.code]}
+      onLinkClick={handleLinkClick}
       onToggleActive={handleToggleActive}
       onDelete={handleDeleteLink}
     />
@@ -369,6 +461,8 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
                     href={created.shortUrl}
                     target="_blank"
                     rel="external noopener noreferrer"
+                    onClick={handleCreatedLinkClick}
+                    onAuxClick={handleCreatedLinkAuxClick}
                     className="font-mono text-xl font-semibold text-primary hover:underline break-all"
                   >
                     {withoutScheme(created.shortUrl)}

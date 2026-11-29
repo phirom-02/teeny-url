@@ -1,4 +1,5 @@
 import { Power, Trash2 } from 'lucide-react';
+import type { MouseEvent } from 'react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ export type LinkActionState = 'toggling' | 'deleting' | undefined;
 interface RecentLinkItemProps {
   link: Link;
   actionState?: LinkActionState;
+  onLinkClick: (code: string) => void;
   onToggleActive: (link: Link) => Promise<void>;
   onDelete: (code: string) => Promise<void>;
 }
@@ -17,6 +19,7 @@ interface RecentLinkItemProps {
 export function RecentLinkItem({
   link,
   actionState,
+  onLinkClick,
   onToggleActive,
   onDelete,
 }: RecentLinkItemProps) {
@@ -25,6 +28,16 @@ export function RecentLinkItem({
   const isBusy = actionState !== undefined;
   const isToggling = actionState === 'toggling';
   const isDeleting = actionState === 'deleting';
+
+  function handleShortLinkClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0) return;
+    onLinkClick(link.code);
+  }
+
+  function handleShortLinkAuxClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 1) return;
+    onLinkClick(link.code);
+  }
 
   function handleToggleClick() {
     setConfirmingDelete(false);
@@ -53,6 +66,8 @@ export function RecentLinkItem({
               href={link.shortUrl}
               target="_blank"
               rel="external noopener noreferrer"
+              onClick={handleShortLinkClick}
+              onAuxClick={handleShortLinkAuxClick}
               className="font-mono font-semibold text-primary hover:underline break-all"
             >
               {withoutScheme(link.shortUrl)}
