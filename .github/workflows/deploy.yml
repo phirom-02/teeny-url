@@ -43,6 +43,9 @@ jobs:
           docker compose -p teeny-dev --env-file /etc/teeny-url/dev.env up -d --build
           docker compose -p teeny-dev --env-file /etc/teeny-url/dev.env ps
 
+      - name: Sync DEV Frontend to RustFS
+        run: ./scripts/sync-web-rustfs.sh teeny-dev /etc/teeny-url/dev.env
+
       - name: Smoke Test DEV
         run: |
           for i in $(seq 1 15); do
@@ -76,6 +79,9 @@ jobs:
         run: |
           docker compose -p teeny-uat --env-file /etc/teeny-url/uat.env up -d --build
           docker compose -p teeny-uat --env-file /etc/teeny-url/uat.env ps
+
+      - name: Sync UAT Frontend to RustFS
+        run: ./scripts/sync-web-rustfs.sh teeny-uat /etc/teeny-url/uat.env
 
       - name: Smoke Test UAT
         run: |
@@ -121,6 +127,9 @@ jobs:
         run: |
           docker compose -p teeny-prd --env-file /etc/teeny-url/prd.env up -d --build
           docker compose -p teeny-prd --env-file /etc/teeny-url/prd.env ps
+
+      - name: Sync PRD Frontend to RustFS
+        run: ./scripts/sync-web-rustfs.sh teeny-prd /etc/teeny-url/prd.env
 
       - name: Smoke Test PRD
         run: |
