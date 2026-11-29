@@ -4,7 +4,7 @@ on:
   workflow_run:
     workflows: ["CI"]
     types: [completed]
-    branches: [develop, master]
+    branches: [develop, "release/*", master]
   workflow_dispatch:
     inputs:
       target:
@@ -12,17 +12,57 @@ on:
         required: true
         type: choice
         options:
+          - dev
           - uat
           - prd
+      ref:
+        description: "Branch or tag to deploy (e.g. develop, release/1.0.0, or master)"
+        required: false
+        default: "develop"
+        type: string
 
 jobs:
+  deploy-dev:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.target == 'dev') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'develop')
+    runs-on: [self-hosted, vm-debian]
+    environment:
+      name: dev
+      url: http://dev.teeny.local:8080
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.ref }}
+
+      - name: Deploy DEV Stack
+        run: |
+          docker compose -p teeny-dev --env-file /etc/teeny-url/dev.env up -d --build
+          docker compose -p teeny-dev --env-file /etc/teeny-url/dev.env ps
+
+      - name: Smoke Test DEV
+        run: |
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:3002/health; then
+              echo ""
+              echo "✔ DEV healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "✖ DEV healthcheck failed"
+          exit 1
+
   deploy-uat:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.target == 'uat') ||
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'develop')
+       startsWith(github.event.workflow_run.head_branch, 'release/'))
     runs-on: [self-hosted, vm-debian]
     environment:
       name: uat
@@ -30,12 +70,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || 'develop' }}
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.ref }}
 
       - name: Deploy UAT Stack
         run: |
           docker compose -p teeny-uat --env-file /etc/teeny-url/uat.env up -d --build
-          docker compose -p teeny-uat ps
+          docker compose -p teeny-uat --env-file /etc/teeny-url/uat.env ps
+
+      - name: Smoke Test UAT
+        run: |
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:3001/health; then
+              echo ""
+              echo "✔ UAT healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "✖ UAT healthcheck failed"
+          exit 1
 
   deploy-prd:
     if: >-
@@ -51,13 +104,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || 'master' }}
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.ref }}
 
       - name: Backup PRD Database
         run: |
           mkdir -p ~/backups
-          if docker compose -p teeny-prd --env-file /etc/teeny-url/prd.env ps --status running -q postgres |
-          grep -q .; then
+          if docker compose -p teeny-prd --env-file /etc/teeny-url/prd.env ps --status running -q postgres | grep -q .; then
             docker compose -p teeny-prd --env-file /etc/teeny-url/prd.env exec -T postgres \
               sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' \
               > ~/backups/prd-$(date +%Y%m%d-%H%M%S).sql
@@ -68,4 +120,17 @@ jobs:
       - name: Deploy PRD Stack
         run: |
           docker compose -p teeny-prd --env-file /etc/teeny-url/prd.env up -d --build
-          docker compose -p teeny-prd ps
+          docker compose -p teeny-prd --env-file /etc/teeny-url/prd.env ps
+
+      - name: Smoke Test PRD
+        run: |
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:3000/health; then
+              echo ""
+              echo "✔ PRD healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "✖ PRD healthcheck failed"
+          exit 1
