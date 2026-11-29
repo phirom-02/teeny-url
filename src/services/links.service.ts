@@ -10,6 +10,7 @@ import {
   type Link,
   type ListLinksQuery,
   RESERVED_CODES,
+  type UpdateLinkBody,
 } from '../schemas/links.ts';
 
 /** Generated-code collisions are astronomically rare; this only guards against a hot loop. */
@@ -51,6 +52,7 @@ export function toLink(row: LinkRow): Link {
     shortUrl: `${env.BASE_URL}/${row.code}`,
     targetUrl: row.targetUrl,
     isCustom: row.isCustom,
+    isActive: row.isActive,
     clickCount: row.clickCount,
     lastClickedAt: row.lastClickedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
@@ -115,6 +117,21 @@ export async function listLinks(
 /** A link owned by `apiKeyId`. Missing and foreign-owned links are both `NOT_FOUND`. */
 export async function getOwnedLink(apiKeyId: string, code: string): Promise<LinkRow> {
   const [row] = await db.select().from(links).where(ownedBy(apiKeyId, code)).limit(1);
+  if (!row) throw linkNotFound();
+  return row;
+}
+
+/** Updates a link owned by `apiKeyId` (e.g. activate/deactivate). Same `NOT_FOUND` rules as above. */
+export async function updateLink(
+  apiKeyId: string,
+  code: string,
+  input: UpdateLinkBody,
+): Promise<LinkRow> {
+  const [row] = await db
+    .update(links)
+    .set({ isActive: input.isActive })
+    .where(ownedBy(apiKeyId, code))
+    .returning();
   if (!row) throw linkNotFound();
   return row;
 }

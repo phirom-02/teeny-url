@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.ts';
 import { clicks, type LinkRow, links } from '../db/schema.ts';
 import {
@@ -29,8 +29,8 @@ function truncateUserAgent(userAgent: string | undefined): string | null {
 }
 
 /**
- * Counts a click and returns the link's target URL, or null when the code doesn't exist.
- * The counter update and the click insert happen in one transaction.
+ * Counts a click and returns the link's target URL, or null when the code doesn't exist or is
+ * inactive. The counter update and the click insert happen in one transaction.
  */
 export async function recordClick(
   code: string,
@@ -40,7 +40,7 @@ export async function recordClick(
     const [link] = await tx
       .update(links)
       .set({ clickCount: sql`${links.clickCount} + 1`, lastClickedAt: sql`now()` })
-      .where(eq(links.code, code))
+      .where(and(eq(links.code, code), eq(links.isActive, true)))
       .returning({ id: links.id, targetUrl: links.targetUrl });
     if (!link) return null;
 
@@ -53,12 +53,12 @@ export async function recordClick(
   });
 }
 
-/** Resolves a code to its target URL without recording a click (e.g. for `HEAD`). */
+/** Resolves an active code to its target URL without recording a click (e.g. for `HEAD`). */
 export async function findTarget(code: string): Promise<string | null> {
   const [row] = await db
     .select({ targetUrl: links.targetUrl })
     .from(links)
-    .where(eq(links.code, code))
+    .where(and(eq(links.code, code), eq(links.isActive, true)))
     .limit(1);
   return row?.targetUrl ?? null;
 }

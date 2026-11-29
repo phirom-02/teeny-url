@@ -1,6 +1,12 @@
 import { Router } from 'express';
 import { currentKey, requireApiKey } from '../middleware/auth.ts';
-import { CodeParams, CreateLinkBody, type LinkList, ListLinksQuery } from '../schemas/links.ts';
+import {
+  CodeParams,
+  CreateLinkBody,
+  type LinkList,
+  ListLinksQuery,
+  UpdateLinkBody,
+} from '../schemas/links.ts';
 import { getLinkStats } from '../services/clicks.service.ts';
 import {
   createLink,
@@ -8,6 +14,7 @@ import {
   getOwnedLink,
   listLinks,
   toLink,
+  updateLink,
 } from '../services/links.service.ts';
 
 /** Mounted at `/api`. Auth is scoped to `/links*` so unknown `/api/*` paths still 404. */
@@ -34,6 +41,13 @@ linksRouter.get('/links', async (req, res) => {
 linksRouter.get('/links/:code', async (req, res) => {
   const { code } = CodeParams.parse(req.params);
   const row = await getOwnedLink(currentKey(req).id, code);
+  res.json(toLink(row));
+});
+
+linksRouter.patch('/links/:code', async (req, res) => {
+  const { code } = CodeParams.parse(req.params);
+  const body = UpdateLinkBody.parse(req.body);
+  const row = await updateLink(currentKey(req).id, code, body);
   res.json(toLink(row));
 });
 

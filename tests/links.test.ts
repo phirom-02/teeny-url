@@ -28,6 +28,7 @@ describe('POST /api/links', () => {
         shortUrl: `${BASE_URL}/${link.code}`,
         targetUrl: TARGET,
         isCustom: false,
+        isActive: true,
         clickCount: 0,
         lastClickedAt: null,
         createdAt: expect.any(String),
@@ -490,6 +491,84 @@ describe('GET /api/links/:code', () => {
     const { auth } = await createTestKey();
 
     expectError(await api().get('/api/links/nope123').set(auth), 404, 'NOT_FOUND');
+  });
+});
+
+describe('PATCH /api/links/:code', () => {
+  it('deactivates and reactivates a link while preserving stats and alias reservation', async () => {
+    const { auth } = await createTestKey();
+    const link = await createLink(auth, { url: TARGET, alias: 'toggle-me' });
+    expect(link.isActive).toBe(true);
+
+    // Record a click before deactivating.
+    expect((await api().get(`/${link.code}`)).status).toBe(302);
+
+    const deactivated = await api()
+      .patch(`/api/links/${link.code}`)
+      .set(auth)
+      .send({ isActive: false });
+
+    expect(deactivated.status).toBe(200);
+    const updated = Link.parse(deactivated.body);
+    expect(updated.isActive).toBe(false);
+    expect(updated.clickCount).toBe(1);
+
+    // Remains visible to the owner, stats stay accessible, and alias remains reserved.
+    const listed = await api().get('/api/links').set(auth);
+    expect(LinkList.parse(listed.body).data[0]?.isActive).toBe(false);
+    expect((await api().get(`/api/links/${link.code}/stats`).set(auth)).status).toBe(200);
+    expectError(
+      await api().post('/api/links').set(auth).send({ url: TARGET, alias: 'toggle-me' }),
+      409,
+      'ALIAS_TAKEN',
+    );
+
+    // Reactivate restores active status.
+    const reactivated = await api()
+      .patch(`/api/links/${link.code}`)
+      .set(auth)
+      .send({ isActive: true });
+    expect(reactivated.status).toBe(200);
+    expect(Link.parse(reactivated.body).isActive).toBe(true);
+  });
+
+  it("returns 404 for another key's link and leaves it active", async () => {
+    const owner = await createTestKey('owner');
+    const other = await createTestKey('other');
+    const link = await createLink(owner.auth, { url: TARGET });
+
+    const res = await api()
+      .patch(`/api/links/${link.code}`)
+      .set(other.auth)
+      .send({ isActive: false });
+
+    expectError(res, 404, 'NOT_FOUND');
+    const after = await api().get(`/api/links/${link.code}`).set(owner.auth);
+    expect(Link.parse(after.body).isActive).toBe(true);
+  });
+
+  it('returns 404 for an unknown code', async () => {
+    const { auth } = await createTestKey();
+
+    expectError(
+      await api().patch('/api/links/nope123').set(auth).send({ isActive: false }),
+      404,
+      'NOT_FOUND',
+    );
+  });
+
+  it.each([
+    ['empty object', {}],
+    ['non-boolean isActive', { isActive: 'false' }],
+    ['null isActive', { isActive: null }],
+  ])('rejects %s with 400 VALIDATION_ERROR', async (_label, body) => {
+    const { auth } = await createTestKey();
+    const link = await createLink(auth, { url: TARGET });
+
+    const res = await api().patch(`/api/links/${link.code}`).set(auth).send(body);
+
+    const details = expectValidationError(res);
+    expect(details.map((d) => d.path)).toContain('isActive');
   });
 });
 

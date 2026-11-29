@@ -147,6 +147,7 @@ describe('GET /openapi.json', () => {
     expect(paths['/api/links']).toHaveProperty('post');
     expect(paths['/api/links']).toHaveProperty('get');
     expect(paths['/api/links/{code}']).toHaveProperty('get');
+    expect(paths['/api/links/{code}']).toHaveProperty('patch');
     expect(paths['/api/links/{code}']).toHaveProperty('delete');
     expect(paths['/api/links/{code}/stats']).toHaveProperty('get');
     expect(paths['/{code}']).toHaveProperty('get');

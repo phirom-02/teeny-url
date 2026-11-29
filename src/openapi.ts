@@ -11,7 +11,14 @@ import type { ValidationIssue } from './middleware/error-handler.ts';
 import { RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS } from './middleware/rate-limit.ts';
 import { ErrorResponse, HealthResponse, RootResponse } from './schemas/common.ts';
 import { CreateSessionBody, MeResponse } from './schemas/keys.ts';
-import { CodeParams, CreateLinkBody, Link, LinkList, ListLinksQuery } from './schemas/links.ts';
+import {
+  CodeParams,
+  CreateLinkBody,
+  Link,
+  LinkList,
+  ListLinksQuery,
+  UpdateLinkBody,
+} from './schemas/links.ts';
 import { LinkStats } from './schemas/stats.ts';
 
 export type OpenApiDocument = ReturnType<OpenApiGeneratorV31['generateDocument']>;
@@ -274,6 +281,32 @@ function buildRegistry(): OpenAPIRegistry {
   });
 
   registry.registerPath({
+    method: 'patch',
+    path: '/api/links/{code}',
+    tags: ['Links'],
+    ...authenticated,
+    operationId: 'updateLink',
+    summary: 'Activate or deactivate a link',
+    description:
+      'Toggles whether one of your links actively redirects. Deactivated links return 404 on redirect without deleting click history or releasing the alias.',
+    request: {
+      params: CodeParams,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: UpdateLinkBody } },
+      },
+    },
+    responses: {
+      200: json('The updated link', Link),
+      400: responses.validation,
+      401: responses.unauthorized,
+      403: responses.forbidden,
+      404: responses.linkNotFound,
+      429: responses.rateLimited,
+    },
+  });
+
+  registry.registerPath({
     method: 'delete',
     path: '/api/links/{code}',
     tags: ['Links'],
@@ -320,7 +353,7 @@ function buildRegistry(): OpenAPIRegistry {
     description: [
       'Redirects (302) to the target URL with `Cache-Control: no-store`; every GET is counted as a click (HEAD is not).',
       '',
-      'For an unknown code, API clients — whose `Accept` prefers JSON: `application/json`, `*/*` or none, as with curl — get the JSON `404` below; browsers (`Accept: text/html`) fall through to the web UI, which renders its 404 page.',
+      'For an unknown or deactivated code, API clients — whose `Accept` prefers JSON: `application/json`, `*/*` or none, as with curl — get the JSON `404` below; browsers (`Accept: text/html`) fall through to the web UI, which renders its 404 page.',
       'Reserved words (`api`, `docs`, `login`, …) and file-like paths (`/robots.txt`) are never treated as codes.',
     ].join('\n'),
     request: { params: CodeParams },
@@ -339,7 +372,7 @@ function buildRegistry(): OpenAPIRegistry {
         },
       },
       404: error(
-        'No link with this code exists (API clients; browsers get the web UI 404 page)',
+        'No active link with this code exists (API clients; browsers get the web UI 404 page)',
         'NOT_FOUND',
         'Link not found',
       ),

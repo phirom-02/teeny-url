@@ -105,6 +105,33 @@ describe('GET /:code', () => {
     expectError(res, 404, 'NOT_FOUND');
   });
 
+  it('returns 404 without recording clicks for a deactivated link, and resumes when reactivated', async () => {
+    const { auth } = await createTestKey();
+    const link = await createLink(auth, { url: TARGET });
+    await api().get(`/${link.code}`);
+
+    const deactivated = await api()
+      .patch(`/api/links/${link.code}`)
+      .set(auth)
+      .send({ isActive: false });
+    expect(deactivated.status).toBe(200);
+
+    expectError(await api().get(`/${link.code}`), 404, 'NOT_FOUND');
+    expect((await getLink(auth, link.code)).clickCount).toBe(1);
+    expect(await clickRowsFor(link.code)).toHaveLength(1);
+
+    const reactivated = await api()
+      .patch(`/api/links/${link.code}`)
+      .set(auth)
+      .send({ isActive: true });
+    expect(reactivated.status).toBe(200);
+
+    const resumed = await api().get(`/${link.code}`);
+    expect(resumed.status).toBe(302);
+    expect(resumed.headers.location).toBe(TARGET);
+    expect((await getLink(auth, link.code)).clickCount).toBe(2);
+  });
+
   it.each(['/bad.code', '/x', '/favicon.ico'])('returns 404 for the odd path %s', async (path) => {
     expectError(await api().get(path), 404, 'NOT_FOUND');
   });
@@ -127,6 +154,16 @@ describe('HEAD /:code', () => {
 
   it('returns 404 for an unknown code', async () => {
     const res = await api().head('/nope123');
+
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 404 for a deactivated link', async () => {
+    const { auth } = await createTestKey();
+    const link = await createLink(auth, { url: TARGET });
+    await api().patch(`/api/links/${link.code}`).set(auth).send({ isActive: false });
+
+    const res = await api().head(`/${link.code}`);
 
     expect(res.status).toBe(404);
   });
