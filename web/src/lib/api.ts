@@ -37,7 +37,7 @@ interface RequestInitOptions {
   body?: unknown;
 }
 
-function isErrorResponse(value: unknown): value is ErrorResponse {
+const isErrorResponse = (value: unknown): value is ErrorResponse => {
   if (typeof value !== 'object' || value === null || !('error' in value)) return false;
   const { error } = value;
   return (
@@ -48,9 +48,9 @@ function isErrorResponse(value: unknown): value is ErrorResponse {
     'message' in error &&
     typeof error.message === 'string'
   );
-}
+};
 
-function toIssues(details: unknown[]): ValidationIssue[] {
+const toIssues = (details: unknown[]): ValidationIssue[] => {
   return details.flatMap((issue) =>
     typeof issue === 'object' &&
     issue !== null &&
@@ -61,7 +61,7 @@ function toIssues(details: unknown[]): ValidationIssue[] {
       ? [{ path: issue.path, message: issue.message }]
       : [],
   );
-}
+};
 
 /**
  * Calls the same-origin Teeny-URL JSON API using the browser's `httpOnly` session cookie.

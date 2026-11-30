@@ -19,7 +19,7 @@ import type { CreateLinkBody, Link, Me, ValidationIssue } from '@/lib/types';
 const RECENT_LIMIT = 5;
 const CLICK_SYNC_DELAY_MS = 1_000;
 
-function firstError(errors: unknown[]): string | null {
+const firstError = (errors: unknown[]): string | null => {
   for (const err of errors) {
     if (typeof err === 'string' && err) return err;
     if (
@@ -32,18 +32,20 @@ function firstError(errors: unknown[]): string | null {
     }
   }
   return null;
-}
+};
 
-function selectIsSubmitting(state: { isSubmitting: boolean }): boolean {
+const selectIsSubmitting = (state: { isSubmitting: boolean }): boolean => {
   return state.isSubmitting;
-}
+};
 
 type FieldErrors = { url?: string; alias?: string };
 
-function mapValidationIssues(issues: ValidationIssue[] = []): {
+const mapValidationIssues = (
+  issues: ValidationIssue[] = [],
+): {
   errors: FieldErrors;
   other: string[];
-} {
+} => {
   const errors: FieldErrors = {};
   const other: string[] = [];
   for (const { path, message } of issues) {
@@ -51,7 +53,7 @@ function mapValidationIssues(issues: ValidationIssue[] = []): {
     else other.push(message);
   }
   return { errors, other };
-}
+};
 
 interface RecentState {
   links: Link[];
@@ -100,16 +102,16 @@ export default function HomePage({ initialRecent, onSignedOut }: HomePageProps) 
     };
   }, []);
 
-  function cancelPendingClickSync(code: string) {
+  const cancelPendingClickSync = (code: string) => {
     const existing = syncTimersRef.current.get(code);
     if (existing !== undefined) {
       clearTimeout(existing);
       syncTimersRef.current.delete(code);
     }
     clickSeqRef.current.set(code, (clickSeqRef.current.get(code) ?? 0) + 1);
-  }
+  };
 
-  function setCodeBusy(code: string, state: LinkActionState) {
+  const setCodeBusy = (code: string, state: LinkActionState) => {
     setBusyCodes((prev) => {
       if (state === undefined) {
         const { [code]: _removed, ...rest } = prev;
@@ -117,9 +119,9 @@ export default function HomePage({ initialRecent, onSignedOut }: HomePageProps) 
       }
       return { ...prev, [code]: state };
     });
-  }
+  };
 
-  async function refreshRecent() {
+  const refreshRecent = async () => {
     const res = await listLinks(RECENT_LIMIT);
     if (!isMountedRef.current) return;
     if (res.ok) {
@@ -130,9 +132,9 @@ export default function HomePage({ initialRecent, onSignedOut }: HomePageProps) 
     } else {
       setRecent((prev) => ({ ...prev, error: res.error.message }));
     }
-  }
+  };
 
-  async function syncClickedLink(code: string, seq: number) {
+  const syncClickedLink = async (code: string, seq: number) => {
     syncTimersRef.current.delete(code);
     const res = await getLink(code);
     if (!isMountedRef.current || clickSeqRef.current.get(code) !== seq) return;
@@ -156,9 +158,9 @@ export default function HomePage({ initialRecent, onSignedOut }: HomePageProps) 
       setCreated((prev) => (prev && prev.code === code ? null : prev));
       await refreshRecent();
     }
-  }
+  };
 
-  function handleLinkClick(code: string) {
+  const handleLinkClick = (code: string) => {
     const clickedAt = new Date().toISOString();
     setRecent((prev) => ({
       ...prev,
@@ -184,19 +186,19 @@ export default function HomePage({ initialRecent, onSignedOut }: HomePageProps) 
       void syncClickedLink(code, seq);
     }, CLICK_SYNC_DELAY_MS);
     syncTimersRef.current.set(code, timer);
-  }
+  };
 
-  function handleCreatedLinkClick(event: MouseEvent<HTMLAnchorElement>) {
+  const handleCreatedLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || !created) return;
     handleLinkClick(created.code);
-  }
+  };
 
-  function handleCreatedLinkAuxClick(event: MouseEvent<HTMLAnchorElement>) {
+  const handleCreatedLinkAuxClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 1 || !created) return;
     handleLinkClick(created.code);
-  }
+  };
 
-  async function handleToggleActive(link: Link) {
+  const handleToggleActive = async (link: Link) => {
     setActionError(null);
     cancelPendingClickSync(link.code);
     setCodeBusy(link.code, 'toggling');
@@ -221,9 +223,9 @@ export default function HomePage({ initialRecent, onSignedOut }: HomePageProps) 
     } finally {
       setCodeBusy(link.code, undefined);
     }
-  }
+  };
 
-  async function handleDeleteLink(code: string) {
+  const handleDeleteLink = async (code: string) => {
     setActionError(null);
     cancelPendingClickSync(code);
     setCodeBusy(code, 'deleting');
@@ -245,9 +247,9 @@ export default function HomePage({ initialRecent, onSignedOut }: HomePageProps) 
     } finally {
       setCodeBusy(code, undefined);
     }
-  }
+  };
 
-  async function handleShortenSubmit({ value }: { value: { url: string; alias: string } }) {
+  const handleShortenSubmit = async ({ value }: { value: { url: string; alias: string } }) => {
     setServerErrors({});
     setServerMessage(null);
 
@@ -288,7 +290,7 @@ export default function HomePage({ initialRecent, onSignedOut }: HomePageProps) 
     }
 
     setServerMessage(result.error.message);
-  }
+  };
 
   const form = useForm({
     defaultValues: { url: '', alias: '' },
@@ -302,21 +304,21 @@ export default function HomePage({ initialRecent, onSignedOut }: HomePageProps) 
   const aliasField = useField({ form, name: 'alias' });
   const isSubmitting = useStore(form.store, selectIsSubmitting);
 
-  function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     event.stopPropagation();
     void form.handleSubmit();
-  }
+  };
 
-  function handleUrlChange(event: ChangeEvent<HTMLInputElement>) {
+  const handleUrlChange = (event: ChangeEvent<HTMLInputElement>) => {
     setServerErrors((prev) => ({ ...prev, url: undefined }));
     urlField.handleChange(event.target.value);
-  }
+  };
 
-  function handleAliasChange(event: ChangeEvent<HTMLInputElement>) {
+  const handleAliasChange = (event: ChangeEvent<HTMLInputElement>) => {
     setServerErrors((prev) => ({ ...prev, alias: undefined }));
     aliasField.handleChange(event.target.value);
-  }
+  };
 
   const urlValidationError =
     urlField.state.meta.isTouched || form.state.submissionAttempts > 0

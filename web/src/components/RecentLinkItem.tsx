@@ -29,33 +29,33 @@ export default function RecentLinkItem({
   const isToggling = actionState === 'toggling';
   const isDeleting = actionState === 'deleting';
 
-  function handleShortLinkClick(event: MouseEvent<HTMLAnchorElement>) {
+  const handleShortLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0) return;
     onLinkClick(link.code);
-  }
+  };
 
-  function handleShortLinkAuxClick(event: MouseEvent<HTMLAnchorElement>) {
+  const handleShortLinkAuxClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 1) return;
     onLinkClick(link.code);
-  }
+  };
 
-  function handleToggleClick() {
+  const handleToggleClick = () => {
     setConfirmingDelete(false);
     void onToggleActive(link);
-  }
+  };
 
-  function handleRequestDelete() {
+  const handleRequestDelete = () => {
     setConfirmingDelete(true);
-  }
+  };
 
-  function handleCancelDelete() {
+  const handleCancelDelete = () => {
     setConfirmingDelete(false);
-  }
+  };
 
-  async function handleConfirmDelete() {
+  const handleConfirmDelete = async () => {
     await onDelete(link.code);
     setConfirmingDelete(false);
-  }
+  };
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:flex-nowrap sm:gap-4">

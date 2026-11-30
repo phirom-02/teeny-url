@@ -15,7 +15,7 @@ export default function RootLayout({ user, onUserChange }: RootLayoutProps) {
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
 
-  async function handleSignOut() {
+  const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
     try {
@@ -25,7 +25,7 @@ export default function RootLayout({ user, onUserChange }: RootLayoutProps) {
     } finally {
       setSigningOut(false);
     }
-  }
+  };
 
   return (
     <div className="min-h-screen flex flex-col">

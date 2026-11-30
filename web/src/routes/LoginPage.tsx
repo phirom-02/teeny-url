@@ -11,7 +11,7 @@ import { createSession } from '@/lib/api';
 import { loginFormSchema } from '@/lib/schemas';
 import type { Me } from '@/lib/types';
 
-function firstError(errors: unknown[]): string | null {
+const firstError = (errors: unknown[]): string | null => {
   for (const err of errors) {
     if (typeof err === 'string' && err) return err;
     if (
@@ -24,11 +24,11 @@ function firstError(errors: unknown[]): string | null {
     }
   }
   return null;
-}
+};
 
-function selectIsSubmitting(state: { isSubmitting: boolean }): boolean {
+const selectIsSubmitting = (state: { isSubmitting: boolean }): boolean => {
   return state.isSubmitting;
-}
+};
 
 interface LoginPageProps {
   onSignedIn: (user: Me) => void;
@@ -44,7 +44,7 @@ export default function LoginPage({ onSignedIn }: LoginPageProps) {
     document.title = 'Sign in · Teeny-URL';
   }, []);
 
-  async function handleLoginSubmit({ value }: { value: { key: string } }) {
+  const handleLoginSubmit = async ({ value }: { value: { key: string } }) => {
     setServerKeyError(null);
     setServerMessage(null);
 
@@ -68,7 +68,7 @@ export default function LoginPage({ onSignedIn }: LoginPageProps) {
 
     form.setFieldValue('key', '');
     keyInputRef.current?.focus();
-  }
+  };
 
   const form = useForm({
     defaultValues: { key: '' },
@@ -81,16 +81,16 @@ export default function LoginPage({ onSignedIn }: LoginPageProps) {
   const keyField = useField({ form, name: 'key' });
   const isSubmitting = useStore(form.store, selectIsSubmitting);
 
-  function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     event.stopPropagation();
     void form.handleSubmit();
-  }
+  };
 
-  function handleKeyChange(event: ChangeEvent<HTMLInputElement>) {
+  const handleKeyChange = (event: ChangeEvent<HTMLInputElement>) => {
     setServerKeyError(null);
     keyField.handleChange(event.target.value);
-  }
+  };
 
   const validationError =
     keyField.state.meta.isTouched || form.state.submissionAttempts > 0
