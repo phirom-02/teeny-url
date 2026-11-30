@@ -1,6 +1,6 @@
 import type { ApiKeyRow } from '../db/schema.ts';
 import { generateApiKey, hashApiKey, isWellFormedApiKey } from '../lib/api-key.ts';
-import { AppError } from '../lib/errors.ts';
+import { AppError, ERROR_CODE } from '../lib/errors.ts';
 import { logger } from '../lib/logger.ts';
 import {
   findActiveApiKeyByHash,
@@ -20,7 +20,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 export async function createApiKey(name: string): Promise<{ key: string; apiKey: ApiKeyRow }> {
   const trimmed = name.trim();
   if (trimmed.length < 1 || trimmed.length > NAME_MAX_LENGTH) {
-    throw new AppError('VALIDATION_ERROR', 'Invalid request', [
+    throw new AppError(ERROR_CODE.VALIDATION_ERROR, 'Invalid request', [
       { path: 'name', message: `Name must be 1–${NAME_MAX_LENGTH} characters` },
     ]);
   }
@@ -52,7 +52,7 @@ export async function revokeApiKey(idOrPrefix: string): Promise<ApiKeyRow | null
     if (!first) return null;
     if (matches.length > 1) {
       throw new AppError(
-        'VALIDATION_ERROR',
+        ERROR_CODE.VALIDATION_ERROR,
         `Prefix "${input}" matches more than one active key; revoke by id instead`,
         [{ path: 'idOrPrefix', message: 'Ambiguous prefix — use the key id' }],
       );

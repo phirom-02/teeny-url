@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { assertSameOrigin, clearSessionCookie, setSessionCookie } from '../lib/cookies.ts';
-import { AppError } from '../lib/errors.ts';
+import { AppError, ERROR_CODE } from '../lib/errors.ts';
 import { authenticate } from '../services/api-keys.service.ts';
 import { CreateSessionBody, type MeResponse } from '../validations/keys.validation.ts';
 
@@ -11,7 +11,10 @@ export const createSessionHandler: RequestHandler = async (req, res) => {
   const authenticated = await authenticate(key);
   if (!authenticated) {
     res.set('WWW-Authenticate', 'Bearer error="invalid_token"');
-    throw new AppError('UNAUTHORIZED', 'That API key wasn’t recognized or has been revoked.');
+    throw new AppError(
+      ERROR_CODE.UNAUTHORIZED,
+      'That API key wasn’t recognized or has been revoked.',
+    );
   }
 
   setSessionCookie(req, res, key);

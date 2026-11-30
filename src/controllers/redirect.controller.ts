@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { AppError } from '../lib/errors.ts';
+import { AppError, ERROR_CODE } from '../lib/errors.ts';
 import { findTarget, recordClick } from '../services/clicks.service.ts';
 import { RESERVED_CODES } from '../validations/links.validation.ts';
 
@@ -54,7 +54,7 @@ export const followLinkHandler: CodeRequestHandler = async (req, res, next) => {
 };
 
 export const linkNotFoundHandler: RequestHandler = () => {
-  throw new AppError('NOT_FOUND', 'Link not found');
+  throw new AppError(ERROR_CODE.NOT_FOUND, 'Link not found');
 };
 
 /**

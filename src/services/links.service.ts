@@ -1,6 +1,6 @@
 import type { LinkRow } from '../db/schema.ts';
 import { env } from '../env.ts';
-import { AppError } from '../lib/errors.ts';
+import { AppError, ERROR_CODE } from '../lib/errors.ts';
 import { generateShortCode } from '../lib/short-code.ts';
 import { isSelfReferential } from '../lib/url.ts';
 import {
@@ -37,7 +37,7 @@ function isUniqueViolation(err: unknown): boolean {
 }
 
 function linkNotFound(): AppError {
-  return new AppError('NOT_FOUND', 'Link not found');
+  return new AppError(ERROR_CODE.NOT_FOUND, 'Link not found');
 }
 
 /** Serializes a DB row into the public `Link` contract. */
@@ -56,7 +56,7 @@ export function toLink(row: LinkRow): Link {
 
 export async function createLink(apiKeyId: string, input: CreateLinkBody): Promise<LinkRow> {
   if (isSelfReferential(input.url)) {
-    throw new AppError('VALIDATION_ERROR', 'Invalid request', [
+    throw new AppError(ERROR_CODE.VALIDATION_ERROR, 'Invalid request', [
       { path: 'url', message: 'URL must not point to this service' },
     ]);
   }
@@ -71,7 +71,7 @@ export async function createLink(apiKeyId: string, input: CreateLinkBody): Promi
       });
     } catch (err) {
       if (isUniqueViolation(err)) {
-        throw new AppError('ALIAS_TAKEN', `Alias "${input.alias}" is already taken`);
+        throw new AppError(ERROR_CODE.ALIAS_TAKEN, `Alias "${input.alias}" is already taken`);
       }
       throw err;
     }
@@ -87,7 +87,7 @@ export async function createLink(apiKeyId: string, input: CreateLinkBody): Promi
       if (!isUniqueViolation(err)) throw err;
     }
   }
-  throw new AppError('INTERNAL_ERROR', 'Could not allocate a short code');
+  throw new AppError(ERROR_CODE.INTERNAL_ERROR, 'Could not allocate a short code');
 }
 
 /** The caller's links, newest first. */

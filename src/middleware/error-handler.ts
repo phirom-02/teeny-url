@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
-import { AppError } from '../lib/errors.ts';
+import { AppError, ERROR_CODE } from '../lib/errors.ts';
 import { logger } from '../lib/logger.ts';
 import type { ErrorResponse } from '../validations/common.validation.ts';
 
@@ -22,7 +22,7 @@ function toClientError(err: unknown): AppError | null {
       path: issue.path.map(String).join('.'),
       message: issue.message,
     }));
-    return new AppError('VALIDATION_ERROR', 'Invalid request', details);
+    return new AppError(ERROR_CODE.VALIDATION_ERROR, 'Invalid request', details);
   }
 
   if (typeof err !== 'object' || err === null) return null;
@@ -30,16 +30,16 @@ function toClientError(err: unknown): AppError | null {
 
   // body-parser (express.json)
   if (type === 'entity.parse.failed') {
-    return new AppError('VALIDATION_ERROR', 'Malformed JSON body');
+    return new AppError(ERROR_CODE.VALIDATION_ERROR, 'Malformed JSON body');
   }
   if (type === 'entity.too.large') {
-    return new AppError('PAYLOAD_TOO_LARGE', 'Request body too large');
+    return new AppError(ERROR_CODE.PAYLOAD_TOO_LARGE, 'Request body too large');
   }
 
   // Any other HTTP 4xx raised by Express or body-parser (unsupported charset, undecodable
   // path parameter, …). Use a fixed message so nothing internal is echoed back.
   if (typeof status === 'number' && status >= 400 && status < 500) {
-    return new AppError('VALIDATION_ERROR', 'Invalid request');
+    return new AppError(ERROR_CODE.VALIDATION_ERROR, 'Invalid request');
   }
 
   return null;
@@ -69,7 +69,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
 
   (req.log ?? logger).error({ err }, 'Unhandled error');
   const body: ErrorResponse = {
-    error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' },
+    error: { code: ERROR_CODE.INTERNAL_ERROR, message: 'Something went wrong' },
   };
   res.status(500).json(body);
 };

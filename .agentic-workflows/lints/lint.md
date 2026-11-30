@@ -13,6 +13,9 @@ Organize backend domain code into five explicit layers with matching suffixes:
 - `src/repositories/*.repository.ts` — PostgreSQL/Drizzle ORM queries and transactions. Only `src/repositories/` and `src/db/` execute database queries (besides `pool.end()` in `src/server.ts` and CLI shutdown in `scripts/`).
 - `src/validations/*.validation.ts` — Zod request/response schemas, constants, and inferred contract types (shared with `src/openapi.ts` and type-only with `web/src/lib/types.ts`).
 
+### 2. Use `ERROR_CODE` constants with `AppError`
+Always pass a declared `ERROR_CODE.*` constant from `src/lib/errors.ts` (e.g., `new AppError(ERROR_CODE.NOT_FOUND, 'Link not found')`) instead of a raw string literal. Because `erasableSyntaxOnly` forbids TypeScript `enum`, `ERROR_CODE` is a `const` object (`as const`).
+
 ## React & JSX (`web/`)
 
 ### 1. No inline functions in JSX

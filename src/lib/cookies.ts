@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { AppError } from './errors.ts';
+import { AppError, ERROR_CODE } from './errors.ts';
 
 /** Name of the httpOnly cookie that holds the browser UI's API key session. */
 export const SESSION_COOKIE = 'teeny_key';
@@ -53,12 +53,12 @@ export function assertSameOrigin(req: Request): void {
   const originHeader = req.get('origin');
   const host = req.get('host');
   if (!originHeader || !host) {
-    throw new AppError('FORBIDDEN', 'Cross-origin request rejected');
+    throw new AppError(ERROR_CODE.FORBIDDEN, 'Cross-origin request rejected');
   }
 
   const parsedOrigin = URL.parse(originHeader);
   const expectedOrigin = `${req.secure ? 'https' : 'http'}://${host}`;
   if (!parsedOrigin || parsedOrigin.origin !== expectedOrigin) {
-    throw new AppError('FORBIDDEN', 'Cross-origin request rejected');
+    throw new AppError(ERROR_CODE.FORBIDDEN, 'Cross-origin request rejected');
   }
 }

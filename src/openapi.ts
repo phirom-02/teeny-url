@@ -6,7 +6,7 @@ import {
 import type { ZodType } from 'zod';
 import pkg from '../package.json' with { type: 'json' };
 import { env } from './env.ts';
-import type { ErrorCode } from './lib/errors.ts';
+import { ERROR_CODE, type ErrorCode } from './lib/errors.ts';
 import type { ValidationIssue } from './middleware/error-handler.ts';
 import { RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS } from './middleware/rate-limit.ts';
 import { ErrorResponse, HealthResponse, RootResponse } from './validations/common.validation.ts';
@@ -88,26 +88,33 @@ function error(
 }
 
 const responses = {
-  validation: error('The request failed validation', 'VALIDATION_ERROR', 'Invalid request', [
-    { path: 'url', message: 'Must be a valid http or https URL' },
-  ]),
+  validation: error(
+    'The request failed validation',
+    ERROR_CODE.VALIDATION_ERROR,
+    'Invalid request',
+    [{ path: 'url', message: 'Must be a valid http or https URL' }],
+  ),
   unauthorized: error(
     'Missing, malformed, unknown or revoked API key',
-    'UNAUTHORIZED',
+    ERROR_CODE.UNAUTHORIZED,
     'Invalid or revoked API key',
   ),
   forbidden: error(
     'Cross-origin or missing-Origin request rejected on a cookie-authenticated or session endpoint',
-    'FORBIDDEN',
+    ERROR_CODE.FORBIDDEN,
     'Cross-origin request rejected',
   ),
   linkNotFound: error(
     'No link with this code exists for your API key',
-    'NOT_FOUND',
+    ERROR_CODE.NOT_FOUND,
     'Link not found',
   ),
   rateLimited: {
-    ...error('Rate limit exceeded', 'RATE_LIMITED', 'Too many requests — please slow down'),
+    ...error(
+      'Rate limit exceeded',
+      ERROR_CODE.RATE_LIMITED,
+      'Too many requests — please slow down',
+    ),
     headers: {
       'Retry-After': {
         description: 'Seconds until the current window resets',
@@ -237,10 +244,14 @@ function buildRegistry(): OpenAPIRegistry {
       403: responses.forbidden,
       409: error(
         'The alias is already in use',
-        'ALIAS_TAKEN',
+        ERROR_CODE.ALIAS_TAKEN,
         'Alias "launch-day" is already taken',
       ),
-      413: error('The request body exceeds 16 kB', 'PAYLOAD_TOO_LARGE', 'Request body too large'),
+      413: error(
+        'The request body exceeds 16 kB',
+        ERROR_CODE.PAYLOAD_TOO_LARGE,
+        'Request body too large',
+      ),
       429: responses.rateLimited,
     },
   });
@@ -373,7 +384,7 @@ function buildRegistry(): OpenAPIRegistry {
       },
       404: error(
         'No active link with this code exists (API clients; browsers get the web UI 404 page)',
-        'NOT_FOUND',
+        ERROR_CODE.NOT_FOUND,
         'Link not found',
       ),
       429: responses.rateLimited,
