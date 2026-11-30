@@ -2,7 +2,7 @@ import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { AppError } from '../lib/errors.ts';
 import { logger } from '../lib/logger.ts';
-import type { ErrorResponse } from '../schemas/common.ts';
+import type { ErrorResponse } from '../validations/common.validation.ts';
 
 /** API-wide shape of `details` on a `VALIDATION_ERROR`. */
 export interface ValidationIssue {

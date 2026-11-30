@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express, { type RequestHandler } from 'express';
 import helmet from 'helmet';
+import { getServiceInfoHandler } from './controllers/meta.controller.ts';
 import { env } from './env.ts';
 import { httpLogger } from './lib/logger.ts';
 import { errorHandler } from './middleware/error-handler.ts';
@@ -11,7 +12,7 @@ import { setResolvedClientHeaders } from './middleware/ui-headers.ts';
 import { docsRouter } from './routes/docs.routes.ts';
 import { healthRouter } from './routes/health.routes.ts';
 import { linksRouter } from './routes/links.routes.ts';
-import { metaRouter, serviceInfo } from './routes/meta.routes.ts';
+import { metaRouter } from './routes/meta.routes.ts';
 import { redirectRouter } from './routes/redirect.routes.ts';
 import { sessionRouter } from './routes/session.routes.ts';
 
@@ -61,7 +62,7 @@ export function createApp(options: AppOptions = {}) {
     app.use(setResolvedClientHeaders, options.uiHandler);
   } else {
     app.use(jsonCsp); // everything left is JSON
-    app.get('/', serviceInfo);
+    app.get('/', getServiceInfoHandler);
     app.use(notFound);
   }
 

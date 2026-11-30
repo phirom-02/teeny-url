@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Link } from '../src/schemas/links.ts';
+import { Link } from '../src/validations/links.validation.ts';
 import { api, clickRowsFor, createLink, createTestKey, expectError } from './helpers.ts';
 
 const TARGET = 'https://example.com/landing?utm_source=teeny&x=1';

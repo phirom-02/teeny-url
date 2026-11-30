@@ -8,9 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { SESSION_COOKIE, SESSION_MAX_AGE_S } from '../src/lib/cookies.ts';
 import { createUiHandler } from '../src/middleware/ui-static.ts';
-import { MeResponse } from '../src/schemas/keys.ts';
-import { Link, LinkList } from '../src/schemas/links.ts';
 import { revokeApiKey } from '../src/services/api-keys.service.ts';
+import { MeResponse } from '../src/validations/keys.validation.ts';
+import { Link, LinkList } from '../src/validations/links.validation.ts';
 import { type AuthHeaders, api, BROWSER_ACCEPT, createTestKey, expectError } from './helpers.ts';
 
 /**

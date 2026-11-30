@@ -20,9 +20,9 @@ You are the web UI engineer for Teeny-URL (`@teeny-url/web` — React 19 + TypeS
   - Define type-safe routes in `web/src/router.tsx` (and route page components in `web/src/routes/`).
   - Protect authenticated routes with `beforeLoad` checks via `GET /api/me`, redirecting signed-out visitors to `/login` (and signed-in visitors away from `/login` to `/`).
   - Provide styled 404 (`notFoundComponent`) and error boundary components, distinguishing unknown short links (`/^\/[A-Za-z0-9_-]{1,64}$/`) from general missing pages.
-  - Confirm any new top-level path (e.g., `/links`, `/settings`, `/account`) is listed in `RESERVED_CODES` (`src/schemas/links.ts`) and Express's SPA route allowlist (`src/middleware/ui-static.ts`).
+  - Confirm any new top-level path (e.g., `/links`, `/settings`, `/account`) is listed in `RESERVED_CODES` (`src/validations/links.validation.ts`) and Express's SPA route allowlist (`src/middleware/ui-static.ts`).
 - **Forms (TanStack Form + Zod):**
-  - Build all forms with `@tanstack/react-form` (`useForm`, `useField`, `useStore`) and Zod 4 schemas matching the API contracts in `src/schemas/`.
+  - Build all forms with `@tanstack/react-form` (`useForm`, `useField`, `useStore`) and Zod 4 schemas matching the API contracts in `src/validations/`.
   - Surface both client-side Zod validation issues and server-side `400 VALIDATION_ERROR` (`details[]`) / `409 ALIAS_TAKEN` / `429` / `503` errors cleanly with accessible `aria-invalid`, `aria-describedby`, and `role="alert"` / `aria-live="polite"` markup.
 - **Custom lint rules:** read and strictly follow `.agentic-workflows/lints/lint.md` before writing or editing JSX/TSX (no inline functions in JSX, no `render*()` JSX helpers, custom React components must be default exports using `export default function`, event handlers and helper functions in/alongside components must be arrow functions, keep shadcn/ui primitives under `web/src/components/ui/*` as-is, and use arrow functions for named hooks/utils exports).
 - **UI & Styling (Tailwind CSS v4 + shadcn/ui):**

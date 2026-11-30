@@ -9,8 +9,8 @@ import { env } from './env.ts';
 import type { ErrorCode } from './lib/errors.ts';
 import type { ValidationIssue } from './middleware/error-handler.ts';
 import { RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS } from './middleware/rate-limit.ts';
-import { ErrorResponse, HealthResponse, RootResponse } from './schemas/common.ts';
-import { CreateSessionBody, MeResponse } from './schemas/keys.ts';
+import { ErrorResponse, HealthResponse, RootResponse } from './validations/common.validation.ts';
+import { CreateSessionBody, MeResponse } from './validations/keys.validation.ts';
 import {
   CodeParams,
   CreateLinkBody,
@@ -18,8 +18,8 @@ import {
   LinkList,
   ListLinksQuery,
   UpdateLinkBody,
-} from './schemas/links.ts';
-import { LinkStats } from './schemas/stats.ts';
+} from './validations/links.validation.ts';
+import { LinkStats } from './validations/stats.validation.ts';
 
 export type OpenApiDocument = ReturnType<OpenApiGeneratorV31['generateDocument']>;
 

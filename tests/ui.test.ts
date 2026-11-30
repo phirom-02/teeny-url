@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
 import { db } from '../src/db/client.ts';
 import { links } from '../src/db/schema.ts';
-import { HealthResponse, RootResponse } from '../src/schemas/common.ts';
-import { Link } from '../src/schemas/links.ts';
+import { HealthResponse, RootResponse } from '../src/validations/common.validation.ts';
+import { Link } from '../src/validations/links.validation.ts';
 import {
   api,
   apiWithUi,

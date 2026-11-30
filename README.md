@@ -383,12 +383,14 @@ If you change `POSTGRES_PORT` or credentials in `env/local.env`, update `DATABAS
 │   ├── server.ts            # mounts web/dist via createUiHandler if present, listen + graceful shutdown
 │   ├── env.ts               # zod-validated environment
 │   ├── openapi.ts           # OpenAPI 3.1 document built from the zod schemas
+│   ├── controllers/         # HTTP handlers (*.controller.ts): validate input, call services, shape responses
 │   ├── db/                  # Drizzle schema, pg pool, migrator
 │   ├── lib/                 # errors, logger, cookies/CSRF, short codes, URL + API key helpers
 │   ├── middleware/          # auth, rate limit, CSP, static UI handler, UI headers, not-found, error handler
-│   ├── routes/              # HTTP layer: meta, session, links, redirect, health, docs
-│   ├── schemas/             # zod contracts: validation, types and OpenAPI in one place
-│   └── services/            # business logic and queries
+│   ├── repositories/        # Drizzle ORM / Postgres queries & transactions (*.repository.ts)
+│   ├── routes/              # Express routers (*.routes.ts): path & middleware wiring to controllers
+│   ├── services/            # business logic & domain orchestration (*.service.ts)
+│   └── validations/         # zod contracts (*.validation.ts): validation, types and OpenAPI in one place
 ├── tests/                   # vitest + supertest; unit/ holds pure helper tests
 └── web/                     # the web UI: React 19 workspace package @teeny-url/web
     ├── vite.config.ts       # React + Tailwind CSS v4 plugins, @/ alias, dev proxy
@@ -455,7 +457,7 @@ Don't edit files in `drizzle/` by hand. If an unreleased migration is wrong, del
 | Agent | Use for | Owns |
 |---|---|---|
 | `db-architect` | Schema changes, migrations, indexes, non-trivial SQL | `src/db/**`, `drizzle/**` |
-| `api-engineer` | Express routes, middleware, services, zod contracts, OpenAPI, key CLI | `src/**` (except `src/db/**`), `scripts/**` |
+| `api-engineer` | Express routes, controllers, services, repositories, zod validations, middleware, OpenAPI, key CLI | `src/**` (except `src/db/**`), `scripts/**` |
 | `web-engineer` | React pages, TanStack Router/Form, shadcn/ui components, Tailwind CSS | `web/**` |
 | `test-engineer` | Writing and fixing tests, E2E tests, reproducing bugs as failing tests | `tests/**`, `vitest.config.ts`. Never edits `src/` or `web/` |
 | `code-reviewer` | Pre-commit review of correctness, security, contracts and conventions; runs all checks | Nothing (read-only) |
@@ -464,8 +466,8 @@ Don't edit files in `drizzle/` by hand. If an unreleased migration is wrong, del
 **Delegation pattern for a feature:**
 
 1. `db-architect`, if the schema changes.
-2. `api-engineer` for the API contracts, routes, services and OpenAPI, in parallel with `test-engineer` once contracts are agreed.
-3. `web-engineer` in parallel once the zod contracts in `src/schemas/` are settled.
+2. `api-engineer` for validations, repositories, services, controllers, routes and OpenAPI, in parallel with `test-engineer` once contracts are agreed.
+3. `web-engineer` in parallel once the zod contracts in `src/validations/` are settled.
 4. The main agent integrates the work until `pnpm typecheck && pnpm lint && pnpm test` pass (run `pnpm build` first if `web/` changed).
 5. `code-reviewer` and `docs-writer` **in parallel**.
 6. Apply the fixes, then commit.

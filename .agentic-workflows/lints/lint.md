@@ -2,6 +2,17 @@
 
 Custom coding and style rules enforced across Teeny-URL in addition to Biome (`pnpm lint`) and TypeScript (`pnpm typecheck`). All agents and reviewers must follow these rules.
 
+## Backend Architecture (`src/`)
+
+### 1. Strict layered separation & file naming
+Organize backend domain code into five explicit layers with matching suffixes:
+
+- `src/routes/*.routes.ts` — Express routers wiring paths and middleware to controller handlers only. No Zod parsing, business logic, or DB queries.
+- `src/controllers/*.controller.ts` — HTTP request/response handlers. Parse/validate inputs using `src/validations/*.validation.ts`, call `src/services/*.service.ts`, set HTTP headers/status codes, and send responses. No direct Drizzle/DB queries.
+- `src/services/*.service.ts` — Business logic, domain rules, orchestration, and contract serialization. Call `src/repositories/*.repository.ts` for persistence. Never import Express `Request`/`Response` or `src/db/client.ts` / `drizzle-orm` (type-only row imports from `src/db/schema.ts` are allowed).
+- `src/repositories/*.repository.ts` — PostgreSQL/Drizzle ORM queries and transactions. Only `src/repositories/` and `src/db/` execute database queries (besides `pool.end()` in `src/server.ts` and CLI shutdown in `scripts/`).
+- `src/validations/*.validation.ts` — Zod request/response schemas, constants, and inferred contract types (shared with `src/openapi.ts` and type-only with `web/src/lib/types.ts`).
+
 ## React & JSX (`web/`)
 
 ### 1. No inline functions in JSX

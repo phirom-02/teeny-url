@@ -1,17 +1,22 @@
-import { and, count, desc, eq } from 'drizzle-orm';
-import { db } from '../db/client.ts';
-import { type LinkRow, links } from '../db/schema.ts';
+import type { LinkRow } from '../db/schema.ts';
 import { env } from '../env.ts';
 import { AppError } from '../lib/errors.ts';
 import { generateShortCode } from '../lib/short-code.ts';
 import { isSelfReferential } from '../lib/url.ts';
+import {
+  deleteOwnedLink,
+  findLinksByApiKey,
+  findOwnedLink,
+  insertLink,
+  updateOwnedLink,
+} from '../repositories/links.repository.ts';
 import {
   type CreateLinkBody,
   type Link,
   type ListLinksQuery,
   RESERVED_CODES,
   type UpdateLinkBody,
-} from '../schemas/links.ts';
+} from '../validations/links.validation.ts';
 
 /** Generated-code collisions are astronomically rare; this only guards against a hot loop. */
 const MAX_CODE_ATTEMPTS = 5;
@@ -33,16 +38,6 @@ function isUniqueViolation(err: unknown): boolean {
 
 function linkNotFound(): AppError {
   return new AppError('NOT_FOUND', 'Link not found');
-}
-
-function ownedBy(apiKeyId: string, code: string) {
-  return and(eq(links.code, code), eq(links.apiKeyId, apiKeyId));
-}
-
-async function insertLink(values: typeof links.$inferInsert): Promise<LinkRow> {
-  const [row] = await db.insert(links).values(values).returning();
-  if (!row) throw new Error('INSERT ... RETURNING returned no row');
-  return row;
 }
 
 /** Serializes a DB row into the public `Link` contract. */
@@ -98,25 +93,14 @@ export async function createLink(apiKeyId: string, input: CreateLinkBody): Promi
 /** The caller's links, newest first. */
 export async function listLinks(
   apiKeyId: string,
-  { limit, offset }: ListLinksQuery,
+  pagination: ListLinksQuery,
 ): Promise<{ rows: LinkRow[]; total: number }> {
-  const byKey = eq(links.apiKeyId, apiKeyId);
-  const [rows, [totals]] = await Promise.all([
-    db
-      .select()
-      .from(links)
-      .where(byKey)
-      .orderBy(desc(links.createdAt), desc(links.id))
-      .limit(limit)
-      .offset(offset),
-    db.select({ total: count() }).from(links).where(byKey),
-  ]);
-  return { rows, total: totals?.total ?? 0 };
+  return findLinksByApiKey(apiKeyId, pagination);
 }
 
 /** A link owned by `apiKeyId`. Missing and foreign-owned links are both `NOT_FOUND`. */
 export async function getOwnedLink(apiKeyId: string, code: string): Promise<LinkRow> {
-  const [row] = await db.select().from(links).where(ownedBy(apiKeyId, code)).limit(1);
+  const row = await findOwnedLink(apiKeyId, code);
   if (!row) throw linkNotFound();
   return row;
 }
@@ -127,17 +111,13 @@ export async function updateLink(
   code: string,
   input: UpdateLinkBody,
 ): Promise<LinkRow> {
-  const [row] = await db
-    .update(links)
-    .set({ isActive: input.isActive })
-    .where(ownedBy(apiKeyId, code))
-    .returning();
+  const row = await updateOwnedLink(apiKeyId, code, { isActive: input.isActive });
   if (!row) throw linkNotFound();
   return row;
 }
 
 /** Deletes a link owned by `apiKeyId` (its clicks cascade). Same `NOT_FOUND` rules as above. */
 export async function deleteLink(apiKeyId: string, code: string): Promise<void> {
-  const deleted = await db.delete(links).where(ownedBy(apiKeyId, code)).returning({ id: links.id });
-  if (deleted.length === 0) throw linkNotFound();
+  const deleted = await deleteOwnedLink(apiKeyId, code);
+  if (!deleted) throw linkNotFound();
 }

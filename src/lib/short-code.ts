@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { SHORT_CODE_LENGTH } from '../schemas/links.ts';
+import { SHORT_CODE_LENGTH } from '../validations/links.validation.ts';
 
 export const SHORT_CODE_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 

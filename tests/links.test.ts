@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Link, LinkList } from '../src/schemas/links.ts';
+import { Link, LinkList } from '../src/validations/links.validation.ts';
 import {
   api,
   BASE_URL,
