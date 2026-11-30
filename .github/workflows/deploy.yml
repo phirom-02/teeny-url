@@ -1,10 +1,12 @@
 name: Deploy
 
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [develop, "release/*", master]
+  workflow_call:
+    inputs:
+      target:
+        description: "Environment to deploy"
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       target:
@@ -23,12 +25,7 @@ on:
 
 jobs:
   deploy-dev:
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.target == 'dev') ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'develop')
+    if: inputs.target == 'dev'
     runs-on: [self-hosted, vm-debian]
     environment:
       name: dev
@@ -36,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.ref }}
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Deploy DEV Stack
         run: |
@@ -60,12 +57,7 @@ jobs:
           exit 1
 
   deploy-uat:
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.target == 'uat') ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       startsWith(github.event.workflow_run.head_branch, 'release/'))
+    if: inputs.target == 'uat'
     runs-on: [self-hosted, vm-debian]
     environment:
       name: uat
@@ -73,7 +65,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.ref }}
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Deploy UAT Stack
         run: |
@@ -97,12 +89,7 @@ jobs:
           exit 1
 
   deploy-prd:
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.target == 'prd') ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'master')
+    if: inputs.target == 'prd'
     runs-on: [self-hosted, vm-debian]
     environment:
       name: prd
@@ -110,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.ref }}
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Backup PRD Database
         run: |
