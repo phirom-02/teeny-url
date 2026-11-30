@@ -6,13 +6,20 @@ import {
 import type { ZodType } from 'zod';
 import pkg from '../package.json' with { type: 'json' };
 import { env } from './env.ts';
-import type { ErrorCode } from './lib/errors.ts';
+import { ERROR_CODE, type ErrorCode } from './lib/errors.ts';
 import type { ValidationIssue } from './middleware/error-handler.ts';
 import { RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS } from './middleware/rate-limit.ts';
-import { ErrorResponse, HealthResponse, RootResponse } from './schemas/common.ts';
-import { CreateSessionBody, MeResponse } from './schemas/keys.ts';
-import { CodeParams, CreateLinkBody, Link, LinkList, ListLinksQuery } from './schemas/links.ts';
-import { LinkStats } from './schemas/stats.ts';
+import { ErrorResponse, HealthResponse, RootResponse } from './validations/common.validation.ts';
+import { CreateSessionBody, MeResponse } from './validations/keys.validation.ts';
+import {
+  CodeParams,
+  CreateLinkBody,
+  Link,
+  LinkList,
+  ListLinksQuery,
+  UpdateLinkBody,
+} from './validations/links.validation.ts';
+import { LinkStats } from './validations/stats.validation.ts';
 
 export type OpenApiDocument = ReturnType<OpenApiGeneratorV31['generateDocument']>;
 
@@ -81,26 +88,33 @@ function error(
 }
 
 const responses = {
-  validation: error('The request failed validation', 'VALIDATION_ERROR', 'Invalid request', [
-    { path: 'url', message: 'Must be a valid http or https URL' },
-  ]),
+  validation: error(
+    'The request failed validation',
+    ERROR_CODE.VALIDATION_ERROR,
+    'Invalid request',
+    [{ path: 'url', message: 'Must be a valid http or https URL' }],
+  ),
   unauthorized: error(
     'Missing, malformed, unknown or revoked API key',
-    'UNAUTHORIZED',
+    ERROR_CODE.UNAUTHORIZED,
     'Invalid or revoked API key',
   ),
   forbidden: error(
     'Cross-origin or missing-Origin request rejected on a cookie-authenticated or session endpoint',
-    'FORBIDDEN',
+    ERROR_CODE.FORBIDDEN,
     'Cross-origin request rejected',
   ),
   linkNotFound: error(
     'No link with this code exists for your API key',
-    'NOT_FOUND',
+    ERROR_CODE.NOT_FOUND,
     'Link not found',
   ),
   rateLimited: {
-    ...error('Rate limit exceeded', 'RATE_LIMITED', 'Too many requests — please slow down'),
+    ...error(
+      'Rate limit exceeded',
+      ERROR_CODE.RATE_LIMITED,
+      'Too many requests — please slow down',
+    ),
     headers: {
       'Retry-After': {
         description: 'Seconds until the current window resets',
@@ -230,10 +244,14 @@ function buildRegistry(): OpenAPIRegistry {
       403: responses.forbidden,
       409: error(
         'The alias is already in use',
-        'ALIAS_TAKEN',
+        ERROR_CODE.ALIAS_TAKEN,
         'Alias "launch-day" is already taken',
       ),
-      413: error('The request body exceeds 16 kB', 'PAYLOAD_TOO_LARGE', 'Request body too large'),
+      413: error(
+        'The request body exceeds 16 kB',
+        ERROR_CODE.PAYLOAD_TOO_LARGE,
+        'Request body too large',
+      ),
       429: responses.rateLimited,
     },
   });
@@ -268,6 +286,32 @@ function buildRegistry(): OpenAPIRegistry {
       200: json('The link', Link),
       400: responses.validation,
       401: responses.unauthorized,
+      404: responses.linkNotFound,
+      429: responses.rateLimited,
+    },
+  });
+
+  registry.registerPath({
+    method: 'patch',
+    path: '/api/links/{code}',
+    tags: ['Links'],
+    ...authenticated,
+    operationId: 'updateLink',
+    summary: 'Activate or deactivate a link',
+    description:
+      'Toggles whether one of your links actively redirects. Deactivated links return 404 on redirect without deleting click history or releasing the alias.',
+    request: {
+      params: CodeParams,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: UpdateLinkBody } },
+      },
+    },
+    responses: {
+      200: json('The updated link', Link),
+      400: responses.validation,
+      401: responses.unauthorized,
+      403: responses.forbidden,
       404: responses.linkNotFound,
       429: responses.rateLimited,
     },
@@ -320,7 +364,7 @@ function buildRegistry(): OpenAPIRegistry {
     description: [
       'Redirects (302) to the target URL with `Cache-Control: no-store`; every GET is counted as a click (HEAD is not).',
       '',
-      'For an unknown code, API clients — whose `Accept` prefers JSON: `application/json`, `*/*` or none, as with curl — get the JSON `404` below; browsers (`Accept: text/html`) fall through to the web UI, which renders its 404 page.',
+      'For an unknown or deactivated code, API clients — whose `Accept` prefers JSON: `application/json`, `*/*` or none, as with curl — get the JSON `404` below; browsers (`Accept: text/html`) fall through to the web UI, which renders its 404 page.',
       'Reserved words (`api`, `docs`, `login`, …) and file-like paths (`/robots.txt`) are never treated as codes.',
     ].join('\n'),
     request: { params: CodeParams },
@@ -339,8 +383,8 @@ function buildRegistry(): OpenAPIRegistry {
         },
       },
       404: error(
-        'No link with this code exists (API clients; browsers get the web UI 404 page)',
-        'NOT_FOUND',
+        'No active link with this code exists (API clients; browsers get the web UI 404 page)',
+        ERROR_CODE.NOT_FOUND,
         'Link not found',
       ),
       429: responses.rateLimited,

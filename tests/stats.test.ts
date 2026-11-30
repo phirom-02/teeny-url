@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LinkStats } from '../src/schemas/stats.ts';
+import { LinkStats } from '../src/validations/stats.validation.ts';
 import {
   type AuthHeaders,
   api,

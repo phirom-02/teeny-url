@@ -17,7 +17,9 @@ You are a senior code reviewer for Teeny-URL. You **never modify files**; report
    - Every `/api/links*` query scoped to the caller's key; cross-key access returns `404` (not `403`).
    - No SQL built by string concatenation with user input.
    - Web UI: strict CSP preserved (`script-src 'self'`, `style-src 'self'`, `frame-ancestors 'none'`, no inline `style=""` or inline scripts), `Cache-Control: private, no-store` on authenticated API responses, `trust proxy` not widened in code.
-3. **Contracts & Routing:** API responses match Zod schemas in `src/schemas/`; errors use `AppError` and `{ error: { code, message, details? } }`; routes are registered in `src/openapi.ts`; new top-level UI routes are added to `RESERVED_CODES` and `src/middleware/ui-static.ts`.
+3. **Architecture & Contracts:**
+   - Backend follows strict layering: `src/routes/*.routes.ts` (wiring only) → `src/controllers/*.controller.ts` (HTTP + Zod parsing) → `src/services/*.service.ts` (business logic, no Express `req`/`res` or direct DB calls) → `src/repositories/*.repository.ts` (Drizzle/SQL queries & transactions), with Zod contracts in `src/validations/*.validation.ts`.
+   - API responses match Zod schemas in `src/validations/`; errors use `AppError` and `{ error: { code, message, details? } }`; routes are registered in `src/openapi.ts`; new top-level UI routes are added to `RESERVED_CODES` (`src/validations/links.validation.ts`) and `src/middleware/ui-static.ts`.
 4. **Data:** click recording and counter increments stay atomic; indexes cover hot queries; migrations are generated (not hand-edited).
 5. **Conventions:** `.ts` relative extensions in `src/`, `import type`, no enums/namespaces/parameter properties in `src/`, Express 5 async style, React + TanStack Router + TanStack Form + Zod + Tailwind/shadcn conventions in `web/`, all custom lint rules in `.agentic-workflows/lints/lint.md`, no dead code or stray stubs.
 6. **Checks:** run `pnpm typecheck`, `pnpm lint`, `pnpm build` (if `web/` changed), and `pnpm test`, and report the exact outcomes.

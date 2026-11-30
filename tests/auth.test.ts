@@ -19,6 +19,7 @@ describe('requireApiKey', () => {
     ['GET', '/api/links'],
     ['POST', '/api/links'],
     ['GET', '/api/links/abc1234'],
+    ['PATCH', '/api/links/abc1234'],
     ['DELETE', '/api/links/abc1234'],
     ['GET', '/api/links/abc1234/stats'],
     ['GET', '/api/me'],
@@ -30,9 +31,11 @@ describe('requireApiKey', () => {
       const res =
         method === 'POST'
           ? await api().post(path).send({ url: 'https://example.com/x' })
-          : method === 'DELETE'
-            ? await api().delete(path)
-            : await api().get(path);
+          : method === 'PATCH'
+            ? await api().patch(path).send({ isActive: false })
+            : method === 'DELETE'
+              ? await api().delete(path)
+              : await api().get(path);
 
       expectError(res, 401, 'UNAUTHORIZED');
       expect(res.headers['www-authenticate']).toBeDefined();

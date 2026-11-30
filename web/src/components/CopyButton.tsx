@@ -6,7 +6,7 @@ interface CopyButtonProps {
   text: string;
 }
 
-export function CopyButton({ text }: CopyButtonProps) {
+export default function CopyButton({ text }: CopyButtonProps) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -14,7 +14,7 @@ export function CopyButton({ text }: CopyButtonProps) {
     return () => clearTimeout(timerRef.current);
   }, []);
 
-  async function handleCopy() {
+  const handleCopy = async () => {
     clearTimeout(timerRef.current);
     try {
       await navigator.clipboard.writeText(text);
@@ -23,7 +23,7 @@ export function CopyButton({ text }: CopyButtonProps) {
       setStatus('failed');
     }
     timerRef.current = setTimeout(() => setStatus('idle'), 2000);
-  }
+  };
 
   return (
     <>

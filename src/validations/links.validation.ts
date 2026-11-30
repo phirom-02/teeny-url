@@ -42,6 +42,13 @@ export const CreateLinkBody = z
   .meta({ id: 'CreateLinkRequest' });
 export type CreateLinkBody = z.infer<typeof CreateLinkBody>;
 
+export const UpdateLinkBody = z
+  .object({
+    isActive: z.boolean().meta({ description: 'Whether the short link actively redirects' }),
+  })
+  .meta({ id: 'UpdateLinkRequest' });
+export type UpdateLinkBody = z.infer<typeof UpdateLinkBody>;
+
 export const CodeParams = z.object({
   code: z.string().min(1).max(64).meta({ description: 'Short code or alias', example: 'aZ3kP9q' }),
 });
@@ -59,6 +66,7 @@ export const Link = z
     shortUrl: z.url().meta({ example: 'http://localhost:3000/aZ3kP9q' }),
     targetUrl: z.string().meta({ example: 'https://example.com/a/long/path' }),
     isCustom: z.boolean(),
+    isActive: z.boolean(),
     clickCount: z.number().int(),
     lastClickedAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),

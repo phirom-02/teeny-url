@@ -1,23 +1,25 @@
 import { useField, useForm, useStore } from '@tanstack/react-form';
 import { useNavigate } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
-import type { ChangeEvent, FormEvent } from 'react';
+import type { ChangeEvent, FormEvent, MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { CopyButton } from '@/components/CopyButton';
-import { RecentLinkItem } from '@/components/RecentLinkItem';
+import CopyButton from '@/components/CopyButton';
+import RecentLinkItem, { type LinkActionState } from '@/components/RecentLinkItem';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { createLink, listLinks } from '@/lib/api';
+import { createLink, deleteLink, getLink, listLinks, updateLink } from '@/lib/api';
 import { formatNumber, withoutScheme } from '@/lib/format';
 import { shortenFormSchema } from '@/lib/schemas';
 import type { CreateLinkBody, Link, Me, ValidationIssue } from '@/lib/types';
 
 const RECENT_LIMIT = 5;
+const CLICK_SYNC_DELAY_MS = 1_000;
 
-function firstError(errors: unknown[]): string | null {
+const firstError = (errors: unknown[]): string | null => {
   for (const err of errors) {
     if (typeof err === 'string' && err) return err;
     if (
@@ -30,18 +32,20 @@ function firstError(errors: unknown[]): string | null {
     }
   }
   return null;
-}
+};
 
-function selectIsSubmitting(state: { isSubmitting: boolean }): boolean {
+const selectIsSubmitting = (state: { isSubmitting: boolean }): boolean => {
   return state.isSubmitting;
-}
+};
 
 type FieldErrors = { url?: string; alias?: string };
 
-function mapValidationIssues(issues: ValidationIssue[] = []): {
+const mapValidationIssues = (
+  issues: ValidationIssue[] = [],
+): {
   errors: FieldErrors;
   other: string[];
-} {
+} => {
   const errors: FieldErrors = {};
   const other: string[] = [];
   for (const { path, message } of issues) {
@@ -49,7 +53,7 @@ function mapValidationIssues(issues: ValidationIssue[] = []): {
     else other.push(message);
   }
   return { errors, other };
-}
+};
 
 interface RecentState {
   links: Link[];
@@ -62,15 +66,20 @@ interface HomePageProps {
   onSignedOut: (user: Me | null) => void;
 }
 
-export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
+export default function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
   const navigate = useNavigate();
   const urlInputRef = useRef<HTMLInputElement>(null);
   const aliasInputRef = useRef<HTMLInputElement>(null);
+  const isMountedRef = useRef(true);
+  const syncTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const clickSeqRef = useRef<Map<string, number>>(new Map());
 
   const [created, setCreated] = useState<Link | null>(null);
   const [recent, setRecent] = useState<RecentState>(initialRecent);
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [serverMessage, setServerMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyCodes, setBusyCodes] = useState<Record<string, LinkActionState>>({});
 
   const shortHost = window.location.host;
 
@@ -82,8 +91,39 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
     setRecent(initialRecent);
   }, [initialRecent]);
 
-  async function refreshRecent() {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      for (const timer of syncTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      syncTimersRef.current.clear();
+    };
+  }, []);
+
+  const cancelPendingClickSync = (code: string) => {
+    const existing = syncTimersRef.current.get(code);
+    if (existing !== undefined) {
+      clearTimeout(existing);
+      syncTimersRef.current.delete(code);
+    }
+    clickSeqRef.current.set(code, (clickSeqRef.current.get(code) ?? 0) + 1);
+  };
+
+  const setCodeBusy = (code: string, state: LinkActionState) => {
+    setBusyCodes((prev) => {
+      if (state === undefined) {
+        const { [code]: _removed, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [code]: state };
+    });
+  };
+
+  const refreshRecent = async () => {
     const res = await listLinks(RECENT_LIMIT);
+    if (!isMountedRef.current) return;
     if (res.ok) {
       setRecent({ links: res.data.data, total: res.data.pagination.total, error: null });
     } else if (res.status === 401) {
@@ -92,9 +132,124 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
     } else {
       setRecent((prev) => ({ ...prev, error: res.error.message }));
     }
-  }
+  };
 
-  async function handleShortenSubmit({ value }: { value: { url: string; alias: string } }) {
+  const syncClickedLink = async (code: string, seq: number) => {
+    syncTimersRef.current.delete(code);
+    const res = await getLink(code);
+    if (!isMountedRef.current || clickSeqRef.current.get(code) !== seq) return;
+
+    if (res.ok) {
+      setRecent((prev) => ({
+        ...prev,
+        links: prev.links.map((item) => (item.code === code ? res.data : item)),
+      }));
+      setCreated((prev) => (prev && prev.code === code ? res.data : prev));
+      return;
+    }
+
+    if (res.status === 401) {
+      onSignedOut(null);
+      await navigate({ to: '/login', replace: true });
+      return;
+    }
+
+    if (res.status === 404) {
+      setCreated((prev) => (prev && prev.code === code ? null : prev));
+      await refreshRecent();
+    }
+  };
+
+  const handleLinkClick = (code: string) => {
+    const clickedAt = new Date().toISOString();
+    setRecent((prev) => ({
+      ...prev,
+      links: prev.links.map((item) =>
+        item.code === code
+          ? { ...item, clickCount: item.clickCount + 1, lastClickedAt: clickedAt }
+          : item,
+      ),
+    }));
+    setCreated((prev) =>
+      prev && prev.code === code
+        ? { ...prev, clickCount: prev.clickCount + 1, lastClickedAt: clickedAt }
+        : prev,
+    );
+
+    const existing = syncTimersRef.current.get(code);
+    if (existing !== undefined) clearTimeout(existing);
+
+    const seq = (clickSeqRef.current.get(code) ?? 0) + 1;
+    clickSeqRef.current.set(code, seq);
+
+    const timer = setTimeout(() => {
+      void syncClickedLink(code, seq);
+    }, CLICK_SYNC_DELAY_MS);
+    syncTimersRef.current.set(code, timer);
+  };
+
+  const handleCreatedLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || !created) return;
+    handleLinkClick(created.code);
+  };
+
+  const handleCreatedLinkAuxClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 1 || !created) return;
+    handleLinkClick(created.code);
+  };
+
+  const handleToggleActive = async (link: Link) => {
+    setActionError(null);
+    cancelPendingClickSync(link.code);
+    setCodeBusy(link.code, 'toggling');
+    try {
+      const res = await updateLink(link.code, { isActive: !link.isActive });
+      if (res.ok) {
+        setRecent((prev) => ({
+          ...prev,
+          links: prev.links.map((item) => (item.code === link.code ? res.data : item)),
+        }));
+        setCreated((prev) => (prev && prev.code === link.code ? res.data : prev));
+        return;
+      }
+
+      if (res.status === 401) {
+        onSignedOut(null);
+        await navigate({ to: '/login', replace: true });
+        return;
+      }
+
+      setActionError(res.error.message);
+    } finally {
+      setCodeBusy(link.code, undefined);
+    }
+  };
+
+  const handleDeleteLink = async (code: string) => {
+    setActionError(null);
+    cancelPendingClickSync(code);
+    setCodeBusy(code, 'deleting');
+    try {
+      const res = await deleteLink(code);
+      if (res.ok) {
+        setCreated((prev) => (prev && prev.code === code ? null : prev));
+        await refreshRecent();
+        return;
+      }
+
+      if (res.status === 401) {
+        onSignedOut(null);
+        await navigate({ to: '/login', replace: true });
+        return;
+      }
+
+      setActionError(res.error.message);
+    } finally {
+      setCodeBusy(code, undefined);
+    }
+  };
+
+  const handleShortenSubmit = async ({ value }: { value: { url: string; alias: string } }) => {
     setServerErrors({});
     setServerMessage(null);
 
@@ -135,7 +290,7 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
     }
 
     setServerMessage(result.error.message);
-  }
+  };
 
   const form = useForm({
     defaultValues: { url: '', alias: '' },
@@ -149,21 +304,21 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
   const aliasField = useField({ form, name: 'alias' });
   const isSubmitting = useStore(form.store, selectIsSubmitting);
 
-  function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     event.stopPropagation();
     void form.handleSubmit();
-  }
+  };
 
-  function handleUrlChange(event: ChangeEvent<HTMLInputElement>) {
+  const handleUrlChange = (event: ChangeEvent<HTMLInputElement>) => {
     setServerErrors((prev) => ({ ...prev, url: undefined }));
     urlField.handleChange(event.target.value);
-  }
+  };
 
-  function handleAliasChange(event: ChangeEvent<HTMLInputElement>) {
+  const handleAliasChange = (event: ChangeEvent<HTMLInputElement>) => {
     setServerErrors((prev) => ({ ...prev, alias: undefined }));
     aliasField.handleChange(event.target.value);
-  }
+  };
 
   const urlValidationError =
     urlField.state.meta.isTouched || form.state.submissionAttempts > 0
@@ -178,7 +333,14 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
   const aliasErrorText = serverErrors.alias ?? aliasValidationError;
 
   const recentLinkItems = recent.links.map((link) => (
-    <RecentLinkItem key={link.code} link={link} />
+    <RecentLinkItem
+      key={link.code}
+      link={link}
+      actionState={busyCodes[link.code]}
+      onLinkClick={handleLinkClick}
+      onToggleActive={handleToggleActive}
+      onDelete={handleDeleteLink}
+    />
   ));
 
   return (
@@ -272,21 +434,46 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
 
       <div aria-live="polite">
         {created && (
-          <Card className="border-success/50">
+          <Card className={created.isActive ? 'border-success/50' : undefined}>
             <CardContent className="grid gap-3 pt-6">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-success">
-                <Check className="size-4" aria-hidden="true" />
-                Your short link is ready
+              <h2
+                className={
+                  created.isActive
+                    ? 'flex items-center gap-2 text-sm font-semibold text-success'
+                    : 'flex items-center gap-2 text-sm font-semibold text-muted-foreground'
+                }
+              >
+                {created.isActive ? (
+                  <>
+                    <Check className="size-4" aria-hidden="true" />
+                    Your short link is ready
+                  </>
+                ) : (
+                  <>
+                    Short link is inactive
+                    <Badge variant="outline" className="text-muted-foreground">
+                      Inactive
+                    </Badge>
+                  </>
+                )}
               </h2>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <a
-                  href={created.shortUrl}
-                  target="_blank"
-                  rel="external noopener noreferrer"
-                  className="font-mono text-xl font-semibold text-primary hover:underline break-all"
-                >
-                  {withoutScheme(created.shortUrl)}
-                </a>
+                {created.isActive ? (
+                  <a
+                    href={created.shortUrl}
+                    target="_blank"
+                    rel="external noopener noreferrer"
+                    onClick={handleCreatedLinkClick}
+                    onAuxClick={handleCreatedLinkAuxClick}
+                    className="font-mono text-xl font-semibold text-primary hover:underline break-all"
+                  >
+                    {withoutScheme(created.shortUrl)}
+                  </a>
+                ) : (
+                  <span className="font-mono text-xl font-semibold text-muted-foreground line-through break-all">
+                    {withoutScheme(created.shortUrl)}
+                  </span>
+                )}
                 <CopyButton text={created.shortUrl} />
               </div>
               <p className="flex items-center gap-2 text-sm text-muted-foreground min-w-0">
@@ -312,6 +499,12 @@ export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
             </p>
           )}
         </div>
+
+        {actionError && (
+          <Alert variant="destructive">
+            <AlertDescription>{actionError}</AlertDescription>
+          </Alert>
+        )}
 
         {recent.error ? (
           <Alert variant="destructive">

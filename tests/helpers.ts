@@ -5,9 +5,9 @@ import { expect } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { db } from '../src/db/client.ts';
 import { type ApiKeyRow, type ClickRow, clicks, links } from '../src/db/schema.ts';
-import { ErrorResponse } from '../src/schemas/common.ts';
-import { Link } from '../src/schemas/links.ts';
 import { createApiKey } from '../src/services/api-keys.service.ts';
+import { ErrorResponse } from '../src/validations/common.validation.ts';
+import { Link } from '../src/validations/links.validation.ts';
 
 export const BASE_URL = 'http://localhost:3000';
 

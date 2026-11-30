@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MeResponse } from '../src/schemas/keys.ts';
 import { revokeApiKey } from '../src/services/api-keys.service.ts';
+import { MeResponse } from '../src/validations/keys.validation.ts';
 import { api, apiWithUi, BROWSER_ACCEPT, createTestKey, expectError } from './helpers.ts';
 
 describe('GET /api/me', () => {
