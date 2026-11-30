@@ -1,12 +1,8 @@
 name: Deploy
 
 on:
-  workflow_call:
-    inputs:
-      target:
-        description: "Environment to deploy"
-        required: true
-        type: string
+  push:
+    branches: [develop, "release/*", master]
   workflow_dispatch:
     inputs:
       target:
@@ -25,7 +21,9 @@ on:
 
 jobs:
   deploy-dev:
-    if: inputs.target == 'dev'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.target == 'dev') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/develop')
     runs-on: [self-hosted, vm-debian]
     environment:
       name: dev
@@ -57,7 +55,9 @@ jobs:
           exit 1
 
   deploy-uat:
-    if: inputs.target == 'uat'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.target == 'uat') ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/'))
     runs-on: [self-hosted, vm-debian]
     environment:
       name: uat
@@ -89,7 +89,9 @@ jobs:
           exit 1
 
   deploy-prd:
-    if: inputs.target == 'prd'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.target == 'prd') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/master')
     runs-on: [self-hosted, vm-debian]
     environment:
       name: prd
