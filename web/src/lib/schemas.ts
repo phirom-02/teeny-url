@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const MAX_URL_LENGTH = 2048;
 
-/** Mirrors `RESERVED_CODES` in `src/schemas/links.ts` (compared case-insensitively). */
+/** Mirrors `RESERVED_CODES` in `src/validations/links.validation.ts` (compared case-insensitively). */
 const RESERVED_CODES = new Set([
   'api',
   'docs',

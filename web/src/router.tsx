@@ -8,36 +8,36 @@ import {
 import { useSyncExternalStore } from 'react';
 import { ApiStatusError, getMe, listLinks } from '@/lib/api';
 import type { Link, Me } from '@/lib/types';
-import { ErrorPage } from '@/routes/ErrorPage';
-import { HomePage } from '@/routes/HomePage';
-import { LoginPage } from '@/routes/LoginPage';
-import { NotFoundPage } from '@/routes/NotFoundPage';
-import { RootLayout } from '@/routes/RootLayout';
+import ErrorPage from '@/routes/ErrorPage';
+import HomePage from '@/routes/HomePage';
+import LoginPage from '@/routes/LoginPage';
+import NotFoundPage from '@/routes/NotFoundPage';
+import RootLayout from '@/routes/RootLayout';
 
 const RECENT_LIMIT = 5;
 
 let currentUser: Me | null = null;
 const userListeners = new Set<() => void>();
 
-function syncUser(user: Me | null) {
+const syncUser = (user: Me | null) => {
   currentUser = user;
   for (const listener of userListeners) {
     listener();
   }
-}
+};
 
-function subscribeUser(listener: () => void) {
+const subscribeUser = (listener: () => void) => {
   userListeners.add(listener);
   return () => {
     userListeners.delete(listener);
   };
-}
+};
 
-function useSessionUser(): Me | null {
+const useSessionUser = (): Me | null => {
   return useSyncExternalStore(subscribeUser, () => currentUser);
-}
+};
 
-async function resolveSession(): Promise<Me | null> {
+const resolveSession = async (): Promise<Me | null> => {
   const me = await getMe();
   if (me.ok) {
     syncUser(me.data);
@@ -49,7 +49,7 @@ async function resolveSession(): Promise<Me | null> {
   }
   const status = me.status === 429 || me.status === 503 ? me.status : 502;
   throw new ApiStatusError(status, me.error.code, me.error.message);
-}
+};
 
 const rootRoute = createRootRoute({
   beforeLoad: async () => {

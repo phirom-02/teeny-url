@@ -1,4 +1,4 @@
-export const Logo = () => {
+export default function Logo() {
   return (
     <svg
       className="size-7 shrink-0 block"
@@ -19,4 +19,4 @@ export const Logo = () => {
       </g>
     </svg>
   );
-};
+}

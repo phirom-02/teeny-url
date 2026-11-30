@@ -30,6 +30,7 @@ export const links = pgTable(
     code: text('code').notNull().unique(),
     targetUrl: text('target_url').notNull(),
     isCustom: boolean('is_custom').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
     apiKeyId: uuid('api_key_id')
       .notNull()
       .references(() => apiKeys.id, { onDelete: 'cascade' }),

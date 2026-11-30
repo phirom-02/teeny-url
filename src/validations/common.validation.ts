@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { ERROR_STATUS, type ErrorCode } from '../lib/errors.ts';
+import { ERROR_CODE, type ErrorCode } from '../lib/errors.ts';
 
-export const ErrorCodeSchema = z.enum(Object.keys(ERROR_STATUS) as [ErrorCode, ...ErrorCode[]]);
+export const ErrorCodeSchema = z.enum(Object.values(ERROR_CODE) as [ErrorCode, ...ErrorCode[]]);
 
 export const ErrorResponse = z
   .object({
@@ -13,7 +13,7 @@ export const ErrorResponse = z
   })
   .meta({
     id: 'Error',
-    example: { error: { code: 'NOT_FOUND', message: 'Link not found' } },
+    example: { error: { code: ERROR_CODE.NOT_FOUND, message: 'Link not found' } },
   });
 export type ErrorResponse = z.infer<typeof ErrorResponse>;
 

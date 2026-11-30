@@ -8,9 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { SESSION_COOKIE, SESSION_MAX_AGE_S } from '../src/lib/cookies.ts';
 import { createUiHandler } from '../src/middleware/ui-static.ts';
-import { MeResponse } from '../src/schemas/keys.ts';
-import { type Link, LinkList } from '../src/schemas/links.ts';
 import { revokeApiKey } from '../src/services/api-keys.service.ts';
+import { MeResponse } from '../src/validations/keys.validation.ts';
+import { Link, LinkList } from '../src/validations/links.validation.ts';
 import { type AuthHeaders, api, BROWSER_ACCEPT, createTestKey, expectError } from './helpers.ts';
 
 /**
@@ -126,6 +126,16 @@ describe.skipIf(!BUILT)(
     function cookiePost(routePath: string, body: unknown, opts: SessionRequestOptions = {}) {
       let req = http()
         .post(routePath)
+        .send(body as object);
+      const from = opts.origin === undefined ? origin : opts.origin;
+      if (from !== null) req = req.set('Origin', from);
+      if (opts.key !== undefined) req = req.set('Cookie', `${SESSION_COOKIE}=${opts.key}`);
+      return req;
+    }
+
+    function cookiePatch(routePath: string, body: unknown, opts: SessionRequestOptions = {}) {
+      let req = http()
+        .patch(routePath)
         .send(body as object);
       const from = opts.origin === undefined ? origin : opts.origin;
       if (from !== null) req = req.set('Origin', from);
@@ -294,6 +304,21 @@ describe.skipIf(!BUILT)(
         expect(await linksOf(auth)).toHaveLength(0);
       });
 
+      it('rejects cross-origin cookie-authenticated PATCH /api/links/:code with 403 FORBIDDEN', async () => {
+        const { key, auth } = await createTestKey(KEY_NAME);
+        const created = await api().post('/api/links').set(auth).send({ url: TARGET });
+        expect(created.status).toBe(201);
+
+        const res = await cookiePatch(
+          `/api/links/${created.body.code}`,
+          { isActive: false },
+          { key, origin: EVIL_ORIGIN },
+        );
+
+        expectError(res, 403, 'FORBIDDEN');
+        expect((await linksOf(auth))[0]?.isActive).toBe(true);
+      });
+
       it('rejects cross-origin cookie-authenticated DELETE /api/links/:code with 403 FORBIDDEN', async () => {
         const { key, auth } = await createTestKey(KEY_NAME);
         const created = await api().post('/api/links').set(auth).send({ url: TARGET });
@@ -342,6 +367,35 @@ describe.skipIf(!BUILT)(
         expect(listed.status).toBe(200);
         expect(LinkList.parse(listed.body).data.map((l) => l.code)).toEqual(['e2e-react']);
         expect(await linksOf(auth)).toHaveLength(1);
+      });
+
+      it('same-origin cookie-authenticated deactivate, reactivate, and delete works end to end', async () => {
+        const { key, auth } = await createTestKey(KEY_NAME);
+        const created = await cookiePost(
+          '/api/links',
+          { url: TARGET, alias: 'e2e-manage' },
+          { key },
+        );
+        expect(created.status).toBe(201);
+
+        const deactivated = await cookiePatch(
+          '/api/links/e2e-manage',
+          { isActive: false },
+          { key },
+        );
+        expect(deactivated.status).toBe(200);
+        expect(Link.parse(deactivated.body).isActive).toBe(false);
+        expect((await browse('/e2e-manage')).status).toBe(404);
+
+        const reactivated = await cookiePatch('/api/links/e2e-manage', { isActive: true }, { key });
+        expect(reactivated.status).toBe(200);
+        expect(Link.parse(reactivated.body).isActive).toBe(true);
+        expect((await browse('/e2e-manage')).status).toBe(302);
+
+        const deleted = await cookieDelete('/api/links/e2e-manage', { key });
+        expect(deleted.status).toBe(204);
+        expect(await linksOf(auth)).toHaveLength(0);
+        expect((await browse('/e2e-manage')).status).toBe(404);
       });
 
       it('duplicate alias via cookie → 409 ALIAS_TAKEN', async () => {

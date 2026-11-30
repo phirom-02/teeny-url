@@ -4,6 +4,7 @@ import type {
   Link,
   LinkList,
   Me,
+  UpdateLinkBody,
   ValidationIssue,
 } from './types.ts';
 
@@ -32,11 +33,11 @@ export class ApiStatusError extends Error {
 const TIMEOUT_MS = 10_000;
 
 interface RequestInitOptions {
-  method?: 'GET' | 'POST' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   body?: unknown;
 }
 
-function isErrorResponse(value: unknown): value is ErrorResponse {
+const isErrorResponse = (value: unknown): value is ErrorResponse => {
   if (typeof value !== 'object' || value === null || !('error' in value)) return false;
   const { error } = value;
   return (
@@ -47,9 +48,9 @@ function isErrorResponse(value: unknown): value is ErrorResponse {
     'message' in error &&
     typeof error.message === 'string'
   );
-}
+};
 
-function toIssues(details: unknown[]): ValidationIssue[] {
+const toIssues = (details: unknown[]): ValidationIssue[] => {
   return details.flatMap((issue) =>
     typeof issue === 'object' &&
     issue !== null &&
@@ -60,7 +61,7 @@ function toIssues(details: unknown[]): ValidationIssue[] {
       ? [{ path: issue.path, message: issue.message }]
       : [],
   );
-}
+};
 
 /**
  * Calls the same-origin Teeny-URL JSON API using the browser's `httpOnly` session cookie.
@@ -145,6 +146,18 @@ export const listLinks = (limit = 5, offset = 0): Promise<ApiResult<LinkList>> =
   return apiRequest<LinkList>(`/api/links?limit=${limit}&offset=${offset}`);
 };
 
+export const getLink = (code: string): Promise<ApiResult<Link>> => {
+  return apiRequest<Link>(`/api/links/${encodeURIComponent(code)}`);
+};
+
 export const createLink = (body: CreateLinkBody): Promise<ApiResult<Link>> => {
   return apiRequest<Link>('/api/links', { method: 'POST', body });
+};
+
+export const updateLink = (code: string, body: UpdateLinkBody): Promise<ApiResult<Link>> => {
+  return apiRequest<Link>(`/api/links/${encodeURIComponent(code)}`, { method: 'PATCH', body });
+};
+
+export const deleteLink = (code: string): Promise<ApiResult<undefined>> => {
+  return apiRequest<undefined>(`/api/links/${encodeURIComponent(code)}`, { method: 'DELETE' });
 };

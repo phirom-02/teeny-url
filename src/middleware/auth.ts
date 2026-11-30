@@ -5,7 +5,7 @@ import {
   parseCookie,
   SESSION_COOKIE,
 } from '../lib/cookies.ts';
-import { AppError } from '../lib/errors.ts';
+import { AppError, ERROR_CODE } from '../lib/errors.ts';
 import { authenticate } from '../services/api-keys.service.ts';
 import type { AuthenticatedKey } from '../types/express.d.ts';
 
@@ -32,13 +32,16 @@ export const requireApiKey: RequestHandler = async (req, res, next) => {
     const token = parseBearerToken(authHeader);
     if (!token) {
       res.set('WWW-Authenticate', 'Bearer');
-      throw new AppError('UNAUTHORIZED', 'Missing API key. Send "Authorization: Bearer <key>".');
+      throw new AppError(
+        ERROR_CODE.UNAUTHORIZED,
+        'Missing API key. Send "Authorization: Bearer <key>".',
+      );
     }
 
     const key = await authenticate(token);
     if (!key) {
       res.set('WWW-Authenticate', 'Bearer error="invalid_token"');
-      throw new AppError('UNAUTHORIZED', 'Invalid or revoked API key');
+      throw new AppError(ERROR_CODE.UNAUTHORIZED, 'Invalid or revoked API key');
     }
 
     req.apiKey = key;
@@ -57,7 +60,7 @@ export const requireApiKey: RequestHandler = async (req, res, next) => {
     if (!key) {
       clearSessionCookie(req, res);
       res.set('WWW-Authenticate', 'Bearer error="invalid_token"');
-      throw new AppError('UNAUTHORIZED', 'Invalid or revoked API key');
+      throw new AppError(ERROR_CODE.UNAUTHORIZED, 'Invalid or revoked API key');
     }
 
     req.apiKey = key;
@@ -67,11 +70,14 @@ export const requireApiKey: RequestHandler = async (req, res, next) => {
   }
 
   res.set('WWW-Authenticate', 'Bearer');
-  throw new AppError('UNAUTHORIZED', 'Missing API key. Send "Authorization: Bearer <key>".');
+  throw new AppError(
+    ERROR_CODE.UNAUTHORIZED,
+    'Missing API key. Send "Authorization: Bearer <key>".',
+  );
 };
 
 /** The authenticated key for a request that passed `requireApiKey`. */
 export function currentKey(req: Request): AuthenticatedKey {
-  if (!req.apiKey) throw new AppError('UNAUTHORIZED', 'Missing API key');
+  if (!req.apiKey) throw new AppError(ERROR_CODE.UNAUTHORIZED, 'Missing API key');
   return req.apiKey;
 }

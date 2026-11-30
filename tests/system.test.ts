@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
-import { HealthResponse, RootResponse } from '../src/schemas/common.ts';
+import { HealthResponse, RootResponse } from '../src/validations/common.validation.ts';
 import { api, expectError } from './helpers.ts';
 
 const SERVICE_INFO = { name: 'Teeny-URL', version: pkg.version, docs: '/docs' };
@@ -147,6 +147,7 @@ describe('GET /openapi.json', () => {
     expect(paths['/api/links']).toHaveProperty('post');
     expect(paths['/api/links']).toHaveProperty('get');
     expect(paths['/api/links/{code}']).toHaveProperty('get');
+    expect(paths['/api/links/{code}']).toHaveProperty('patch');
     expect(paths['/api/links/{code}']).toHaveProperty('delete');
     expect(paths['/api/links/{code}/stats']).toHaveProperty('get');
     expect(paths['/{code}']).toHaveProperty('get');

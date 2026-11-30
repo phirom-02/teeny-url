@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { Logo } from '@/components/Logo';
+import Logo from '@/components/Logo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { deleteSession } from '@/lib/api';
@@ -11,11 +11,11 @@ interface RootLayoutProps {
   onUserChange: (user: Me | null) => void;
 }
 
-export function RootLayout({ user, onUserChange }: RootLayoutProps) {
+export default function RootLayout({ user, onUserChange }: RootLayoutProps) {
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
 
-  async function handleSignOut() {
+  const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
     try {
@@ -25,7 +25,7 @@ export function RootLayout({ user, onUserChange }: RootLayoutProps) {
     } finally {
       setSigningOut(false);
     }
-  }
+  };
 
   return (
     <div className="min-h-screen flex flex-col">

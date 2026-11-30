@@ -1,6 +1,6 @@
 import { type Options, rateLimit } from 'express-rate-limit';
 import { env } from '../env.ts';
-import { AppError } from '../lib/errors.ts';
+import { AppError, ERROR_CODE } from '../lib/errors.ts';
 
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const RATE_LIMIT_MAX = 120;
@@ -12,7 +12,7 @@ const shared: Partial<Options> = {
   legacyHeaders: false,
   skip: () => env.NODE_ENV === 'test',
   handler: (_req, _res, next) => {
-    next(new AppError('RATE_LIMITED', 'Too many requests — please slow down'));
+    next(new AppError(ERROR_CODE.RATE_LIMITED, 'Too many requests — please slow down'));
   },
 };
 
