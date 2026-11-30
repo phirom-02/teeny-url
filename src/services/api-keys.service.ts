@@ -18,7 +18,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 /** Creates a key. The plaintext `key` is returned once and never stored. */
 export async function createApiKey(name: string): Promise<{ key: string; apiKey: ApiKeyRow }> {
-  const trimmed = typeof name === 'string' ? name.trim() : '';
+  const trimmed = name.trim();
   if (trimmed.length < 1 || trimmed.length > NAME_MAX_LENGTH) {
     throw new AppError('VALIDATION_ERROR', 'Invalid request', [
       { path: 'name', message: `Name must be 1–${NAME_MAX_LENGTH} characters` },
@@ -40,7 +40,7 @@ export async function listApiKeys(): Promise<ApiKeyRow[]> {
  * Refuses (VALIDATION_ERROR) when a prefix is shared by several active keys.
  */
 export async function revokeApiKey(idOrPrefix: string): Promise<ApiKeyRow | null> {
-  const input = typeof idOrPrefix === 'string' ? idOrPrefix.trim() : '';
+  const input = idOrPrefix.trim();
   if (!input) return null;
 
   let id: string;
