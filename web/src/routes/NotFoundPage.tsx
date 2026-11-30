@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-export function NotFoundPage({ hasUser = false }: { hasUser?: boolean }) {
+export default function NotFoundPage({ hasUser = false }: { hasUser?: boolean }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const looksLikeShortLink = /^\/[A-Za-z0-9_-]{1,64}$/.test(pathname);
 

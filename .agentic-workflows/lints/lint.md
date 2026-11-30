@@ -57,7 +57,7 @@ function renderRecentLink(link: Link) {
 **Prefer:**
 ```tsx
 // web/src/components/RecentLinkItem.tsx
-export function RecentLinkItem({ link }: RecentLinkItemProps) {
+export default function RecentLinkItem({ link }: RecentLinkItemProps) {
   return <li>{link.shortUrl}</li>;
 }
 
@@ -70,17 +70,22 @@ const recentLinkItems = recent.links.map((link) => (
 ```
 
 ### 3. Function export style (components vs hooks/utils)
-- **React components (exception):** all React components must use traditional function declarations (`export function ComponentName(...) {}` or `export default function ComponentName(...) {}`).
+- **React components (default export + function declaration):** all custom React components (e.g., under `web/src/components/*` and `web/src/routes/*`, excluding shadcn/ui primitives) **must be default exports using traditional function declarations** (`export default function ComponentName(...) {}`). Companion TypeScript types (e.g., `export type LinkActionState = ...`) may remain named exports.
 - **shadcn/ui primitives (`web/src/components/ui/*`):** keep imported shadcn/ui components as-is; do not rewrite their generated structure or export style.
 - **Hooks, utilities, and other non-component functions (`web/src/lib/*`, custom hooks, helpers, etc.):**
   - **Default export:** use a traditional function declaration (`export default function ...`).
   - **Named export:** use an arrow function (`export const ... = (...) => { ... };`).
 
 **Avoid:**
-```ts
-// React component using arrow function
-export const CopyButton = ({ text }: CopyButtonProps) => {
+```tsx
+// React component using named export
+export function CopyButton({ text }: CopyButtonProps) {
   return <Button>{text}</Button>;
+}
+
+// React component using arrow function
+export const Logo = () => {
+  return <svg />;
 };
 
 // Named utility/hook using function declaration
@@ -91,8 +96,8 @@ export function formatClicks(count: number): string {
 
 **Prefer:**
 ```tsx
-// React component: traditional function declaration
-export function CopyButton({ text }: CopyButtonProps) {
+// React component: default export with traditional function declaration
+export default function CopyButton({ text }: CopyButtonProps) {
   return <Button>{text}</Button>;
 }
 

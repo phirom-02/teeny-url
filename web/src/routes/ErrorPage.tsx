@@ -8,7 +8,7 @@ interface ErrorPageProps {
   error: unknown;
 }
 
-export function ErrorPage({ error }: ErrorPageProps) {
+export default function ErrorPage({ error }: ErrorPageProps) {
   const status = error instanceof ApiStatusError ? error.status : 500;
   const fallbackMessage =
     error instanceof ApiStatusError ? error.message : 'Please try again in a moment.';

@@ -16,7 +16,7 @@ interface RecentLinkItemProps {
   onDelete: (code: string) => Promise<void>;
 }
 
-export function RecentLinkItem({
+export default function RecentLinkItem({
   link,
   actionState,
   onLinkClick,

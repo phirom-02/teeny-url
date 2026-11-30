@@ -3,8 +3,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
 import type { ChangeEvent, FormEvent, MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { CopyButton } from '@/components/CopyButton';
-import { type LinkActionState, RecentLinkItem } from '@/components/RecentLinkItem';
+import CopyButton from '@/components/CopyButton';
+import RecentLinkItem, { type LinkActionState } from '@/components/RecentLinkItem';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -64,7 +64,7 @@ interface HomePageProps {
   onSignedOut: (user: Me | null) => void;
 }
 
-export function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
+export default function HomePage({ initialRecent, onSignedOut }: HomePageProps) {
   const navigate = useNavigate();
   const urlInputRef = useRef<HTMLInputElement>(null);
   const aliasInputRef = useRef<HTMLInputElement>(null);

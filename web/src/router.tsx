@@ -8,11 +8,11 @@ import {
 import { useSyncExternalStore } from 'react';
 import { ApiStatusError, getMe, listLinks } from '@/lib/api';
 import type { Link, Me } from '@/lib/types';
-import { ErrorPage } from '@/routes/ErrorPage';
-import { HomePage } from '@/routes/HomePage';
-import { LoginPage } from '@/routes/LoginPage';
-import { NotFoundPage } from '@/routes/NotFoundPage';
-import { RootLayout } from '@/routes/RootLayout';
+import ErrorPage from '@/routes/ErrorPage';
+import HomePage from '@/routes/HomePage';
+import LoginPage from '@/routes/LoginPage';
+import NotFoundPage from '@/routes/NotFoundPage';
+import RootLayout from '@/routes/RootLayout';
 
 const RECENT_LIMIT = 5;
 

@@ -6,7 +6,7 @@ interface CopyButtonProps {
   text: string;
 }
 
-export function CopyButton({ text }: CopyButtonProps) {
+export default function CopyButton({ text }: CopyButtonProps) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 

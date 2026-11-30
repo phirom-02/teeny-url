@@ -53,7 +53,7 @@ URL shortener: JSON API + React web UI.
   - Use **TanStack Router** (`@tanstack/react-router`) for type-safe routing, auth route guards (`beforeLoad`), and 404/error views.
   - Use **TanStack Form** (`@tanstack/react-form`) + **Zod** for all forms and client-side validation, mapping API `400 VALIDATION_ERROR` (`details[]`) and `409 ALIAS_TAKEN` errors back to field/form errors.
   - Use **Tailwind CSS v4** and **shadcn/ui** components in `web/src/components/ui/` with `@/` path aliases (`web/tsconfig.json` & `web/vite.config.ts`). Follow OS light/dark theme tokens.
-- **Custom lint rules:** follow all rules in `.agentic-workflows/lints/lint.md`.
+- **Custom lint rules:** follow all rules in `.agentic-workflows/lints/lint.md` (including: custom React components must be default exports using `export default function`, no inline functions in JSX, no `render*()` JSX helpers, keep `web/src/components/ui/*` shadcn/ui primitives as-is, and use arrow functions for named hooks/utils exports).
 - **CSP:** Express serves the UI with strict `script-src 'self'` and `style-src 'self'` (`frame-ancestors 'none'`). Never use inline `style="..."` attributes or inline `<script>` tags — use Tailwind utility classes or `web/src/index.css`.
 - **Style:** `.ts`, `.tsx`, and `.json` files in `web/` follow Biome (`pnpm lint` / `pnpm format`).
 

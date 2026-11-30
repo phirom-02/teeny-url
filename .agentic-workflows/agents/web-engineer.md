@@ -24,7 +24,7 @@ You are the web UI engineer for Teeny-URL (`@teeny-url/web` — React 19 + TypeS
 - **Forms (TanStack Form + Zod):**
   - Build all forms with `@tanstack/react-form` (`useForm`, `useField`, `useStore`) and Zod 4 schemas matching the API contracts in `src/schemas/`.
   - Surface both client-side Zod validation issues and server-side `400 VALIDATION_ERROR` (`details[]`) / `409 ALIAS_TAKEN` / `429` / `503` errors cleanly with accessible `aria-invalid`, `aria-describedby`, and `role="alert"` / `aria-live="polite"` markup.
-- **Custom lint rules:** read and strictly follow `.agentic-workflows/lints/lint.md` before writing or editing JSX/TSX.
+- **Custom lint rules:** read and strictly follow `.agentic-workflows/lints/lint.md` before writing or editing JSX/TSX (no inline functions in JSX, no `render*()` JSX helpers, custom React components must be default exports using `export default function`, keep shadcn/ui primitives under `web/src/components/ui/*` as-is, and use arrow functions for named hooks/utils exports).
 - **UI & Styling (Tailwind CSS v4 + shadcn/ui):**
   - Use Tailwind utility classes and shadcn/ui primitives under `web/src/components/ui/` with the `@/` path alias and `cn()` helper (`web/src/lib/utils.ts`).
   - Support OS light/dark preference cleanly through CSS custom properties in `web/src/index.css`.

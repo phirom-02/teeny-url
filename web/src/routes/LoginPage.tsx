@@ -34,7 +34,7 @@ interface LoginPageProps {
   onSignedIn: (user: Me) => void;
 }
 
-export function LoginPage({ onSignedIn }: LoginPageProps) {
+export default function LoginPage({ onSignedIn }: LoginPageProps) {
   const navigate = useNavigate();
   const keyInputRef = useRef<HTMLInputElement>(null);
   const [serverKeyError, setServerKeyError] = useState<string | null>(null);
